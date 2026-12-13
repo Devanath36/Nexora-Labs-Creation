@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="nxFavGoldBright" x1="8" y1="8" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EBD8B2" />
+      <stop offset="52%" stop-color="#D7BD8A" />
+      <stop offset="100%" stop-color="#B8955A" />
+    </linearGradient>
+    <linearGradient id="nxFavGoldDeep" x1="6" y1="24" x2="32" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8955A" />
+      <stop offset="100%" stop-color="#8A6D3B" />
+    </linearGradient>
+    <linearGradient id="nxFavWarmWhite" x1="32" y1="10" x2="52" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F3EF" />
+      <stop offset="100%" stop-color="#CFC9BE" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#080909" />
+  <rect x="1" y="1" width="62" height="62" rx="13" stroke="#B8955A" stroke-opacity="0.35" stroke-width="1" />
+  <g transform="translate(0, 4)">
+    <!-- Left shoulder mountain -->
+    <polygon points="8,44 17,22 23,34 15,44" fill="url(#nxFavGoldDeep)" />
+    <polygon points="17,22 25.5,39 21,44 17.5,36" fill="url(#nxFavGoldBright)" />
+    <!-- Right shoulder mountain -->
+    <polygon points="47,22 38.5,39 43,44 46.5,36" fill="url(#nxFavGoldBright)" />
+    <polygon points="56,44 47,22 41,34 49,44" fill="url(#nxFavWarmWhite)" fill-opacity="0.88" />
+    <!-- Central Royal Geometric Peak -->
+    <polygon points="32,8 19.5,44 28.5,36 32,23" fill="url(#nxFavGoldBright)" />
+    <polygon points="32,8 32,23 36.5,35 44.5,44" fill="url(#nxFavWarmWhite)" />
+    <!-- Inner architectural crown chevron -->
+    <polygon points="24.5,44 32,27 39.5,44 35.5,44 32,35.5 28.5,44" fill="#080909" />
+    <polygon points="28.5,44 32,35.5 35.5,44" fill="url(#nxFavGoldDeep)" fill-opacity="0.7" />
+    <!-- Precision geometric plinth -->
+    <polygon points="12,48.5 32,46.2 52,48.5 32,50" fill="url(#nxFavGoldBright)" />
+  </g>
+</svg>
