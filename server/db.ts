@@ -740,6 +740,28 @@ const MIGRATIONS: MigrationDefinition[] = [
       `);
     },
   },
+  {
+    version: 8,
+    name: '008_launch_subscribers',
+    sql: `
+      CREATE TABLE IF NOT EXISTS launch_subscribers (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        launch_timestamp_utc TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        source TEXT NOT NULL DEFAULT 'coming_soon_gate',
+        ip_hash TEXT,
+        subscribed_at TEXT NOT NULL,
+        notified_at TEXT,
+        last_attempt_at TEXT,
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        smtp_message_id TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_launch_subscribers_status
+        ON launch_subscribers(status, subscribed_at);
+    `,
+  },
 ];
 
 function resolveConfiguredDbPath(): string {

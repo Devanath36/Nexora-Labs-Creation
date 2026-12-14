@@ -1,3 +1,4 @@
+import {apiUrl} from '../config/apiBase';
 import type {
   AdminNotificationItem,
   AdminQuotationStatus,
@@ -218,7 +219,7 @@ async function portalRequest<T>(
     ...(options.headers as Record<string, string> | undefined),
   };
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     credentials: 'include',
     headers,
@@ -233,7 +234,7 @@ async function portalRequest<T>(
 
 export const clientPortalService = {
   async getSession(): Promise<ClientPortalSession | null> {
-    const res = await fetch('/api/portal/auth/session', {
+    const res = await fetch(apiUrl('/api/portal/auth/session'), {
       credentials: 'include',
       cache: 'no-store',
     });
@@ -532,7 +533,7 @@ export const clientPortalService = {
     if (opts?.version) params.set('version', String(opts.version));
     if (opts?.disposition) params.set('disposition', opts.disposition);
     const qs = params.toString();
-    return `/api/portal/quotations/${encodeURIComponent(quotationId)}/pdf${qs ? `?${qs}` : ''}`;
+    return apiUrl(`/api/portal/quotations/${encodeURIComponent(quotationId)}/pdf${qs ? `?${qs}` : ''}`);
   },
 
   sendQuotationMessage(

@@ -1,3 +1,5 @@
+import {apiUrl} from '../config/apiBase';
+
 export interface AdminUserProfile {
   id: string;
   email: string;
@@ -55,7 +57,7 @@ async function parseApiJson<T>(res: Response, fallback: string): Promise<T> {
 
 export const adminAuthService = {
   async getStatus(): Promise<{setupRequired: boolean}> {
-    const res = await fetch('/api/admin/auth/status', {
+    const res = await fetch(apiUrl('/api/admin/auth/status'), {
       credentials: 'include',
     });
     return parseApiJson<{setupRequired: boolean}>(
@@ -65,7 +67,7 @@ export const adminAuthService = {
   },
 
   async getSession(): Promise<AdminAuthSession | null> {
-    const res = await fetch('/api/admin/auth/me', {
+    const res = await fetch(apiUrl('/api/admin/auth/me'), {
       credentials: 'include',
     });
     if (res.status === 401 || res.status === 403) {
@@ -85,7 +87,7 @@ export const adminAuthService = {
     fullName: string;
     password: string;
   }): Promise<AdminAuthSession> {
-    const res = await fetch('/api/admin/auth/setup', {
+    const res = await fetch(apiUrl('/api/admin/auth/setup'), {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -111,7 +113,7 @@ export const adminAuthService = {
     email: string;
     password: string;
   }): Promise<AdminAuthSession> {
-    const res = await fetch('/api/admin/auth/login', {
+    const res = await fetch(apiUrl('/api/admin/auth/login'), {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -136,7 +138,7 @@ export const adminAuthService = {
   async logout(): Promise<void> {
     const csrf = inMemoryCsrfToken;
     try {
-      await fetch('/api/admin/auth/logout', {
+      await fetch(apiUrl('/api/admin/auth/logout'), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -157,7 +159,7 @@ export const adminAuthService = {
     message: string;
   }> {
     const csrf = inMemoryCsrfToken;
-    const res = await fetch('/api/admin/auth/change-email', {
+    const res = await fetch(apiUrl('/api/admin/auth/change-email'), {
       method: 'PATCH',
       credentials: 'include',
       headers: {
@@ -182,7 +184,7 @@ export const adminAuthService = {
     message: string;
   }> {
     const csrf = inMemoryCsrfToken;
-    const res = await fetch('/api/admin/auth/change-password', {
+    const res = await fetch(apiUrl('/api/admin/auth/change-password'), {
       method: 'PATCH',
       credentials: 'include',
       headers: {
@@ -206,7 +208,7 @@ export const adminAuthService = {
   },
 
   async forgotPassword(email: string): Promise<{ok: boolean; message: string}> {
-    const res = await fetch('/api/admin/auth/forgot-password', {
+    const res = await fetch(apiUrl('/api/admin/auth/forgot-password'), {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -223,7 +225,7 @@ export const adminAuthService = {
     expiresAt: string;
   }> {
     const res = await fetch(
-      `/api/admin/auth/recovery/${encodeURIComponent(token)}`,
+      apiUrl(`/api/admin/auth/recovery/${encodeURIComponent(token)}`),
       {
         credentials: 'include',
       }
@@ -236,7 +238,7 @@ export const adminAuthService = {
     newPassword: string;
     confirmPassword: string;
   }): Promise<{ok: boolean; message: string}> {
-    const res = await fetch('/api/admin/auth/recovery/reset', {
+    const res = await fetch(apiUrl('/api/admin/auth/recovery/reset'), {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -248,7 +250,7 @@ export const adminAuthService = {
   },
 
   async getSystemStatus(): Promise<AdminSystemStatus> {
-    const res = await fetch('/api/admin/system/status', {
+    const res = await fetch(apiUrl('/api/admin/system/status'), {
       credentials: 'include',
     });
     return parseApiJson<AdminSystemStatus>(
@@ -262,7 +264,7 @@ export const adminAuthService = {
     backups: AdminSystemStatus['backups'];
   }> {
     const csrf = inMemoryCsrfToken;
-    const res = await fetch('/api/admin/system/backup', {
+    const res = await fetch(apiUrl('/api/admin/system/backup'), {
       method: 'POST',
       credentials: 'include',
       headers: {

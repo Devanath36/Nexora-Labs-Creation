@@ -131,7 +131,7 @@ export function ContactPage({
       setSubmitError(
         err instanceof Error
           ? err.message
-          : 'We could not deliver your enquiry email right now. Please try again or contact us directly.'
+          : 'We could not submit your enquiry right now. Please try again or reach us directly via phone, WhatsApp, or email.'
       );
     } finally {
       setIsSubmitting(false);

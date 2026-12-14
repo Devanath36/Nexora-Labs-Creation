@@ -1,3 +1,4 @@
+import {apiUrl} from '../config/apiBase';
 import type {
   EnquiryRecord,
   EnquiryValidationResult,
@@ -67,8 +68,9 @@ export const enquiryService = {
       projectSummary: payload.projectSummary.trim(),
     };
 
-    const response = await fetch('/api/enquiries', {
+    const response = await fetch(apiUrl('/api/enquiries'), {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
       },

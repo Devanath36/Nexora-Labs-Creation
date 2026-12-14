@@ -5,18 +5,26 @@
 
 import {useEffect, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
+import {BrandLogo} from './components/common/BrandLogo';
 import {
   BackToTopButton,
   ScrollProgressBar,
 } from './components/common/ScrollExperience';
 import {Footer} from './components/layout/Footer';
 import {Navbar} from './components/layout/Navbar';
+import {apiUrl} from './config/apiBase';
+import {
+  evaluateLaunchGateState,
+  isAdminPortalPath,
+  type LaunchGateState,
+} from './config/launchConfig';
 import {SERVICES} from './data/studioContent';
 import {useExchangeRates} from './hooks/useExchangeRates';
 import {AboutPage} from './pages/AboutPage';
 import {ClientEnquiryDashboardPage} from './pages/ClientEnquiryDashboardPage';
 import {ClientPortalPage} from './pages/ClientPortalPage';
 import {ClientQuotationPage} from './pages/ClientQuotationPage';
+import {ComingSoonPage} from './pages/ComingSoonPage';
 import {ContactPage} from './pages/ContactPage';
 import {FaqPage} from './pages/FaqPage';
 import {HomePage} from './pages/HomePage';
@@ -204,6 +212,38 @@ export default function App() {
 
   const prefersReducedMotion = useReducedMotion();
   const currencyState = useExchangeRates();
+  const [launchGate, setLaunchGate] = useState<LaunchGateState>(() =>
+    evaluateLaunchGateState(Date.now())
+  );
+  const [launchStatusResolved, setLaunchStatusResolved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const refreshLaunchStatus = async () => {
+      try {
+        const res = await fetch(apiUrl('/api/launch-status'), {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as LaunchGateState;
+        if (active && typeof data.isLive === 'boolean') {
+          setLaunchGate(data);
+        }
+      } catch {
+        // Keep conservative fail-closed state on transient network failure
+      } finally {
+        if (active) {
+          setLaunchStatusResolved(true);
+        }
+      }
+    };
+
+    void refreshLaunchStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -226,7 +266,20 @@ export default function App() {
     };
   }, []);
 
+  const isAdminRoute =
+    currentPage === 'studio-control' ||
+    currentPage === 'gmail' ||
+    (typeof window !== 'undefined' &&
+      isAdminPortalPath(window.location.pathname));
+
+  const isWebsiteLive = launchStatusResolved && launchGate.isLive;
+
   const navigate = (page: PageRoute, options?: NavigationOptions) => {
+    if (!isWebsiteLive && page !== 'studio-control' && page !== 'gmail') {
+      window.location.replace('/');
+      return;
+    }
+
     setSelectedServiceId(page === 'services' ? options?.serviceId : undefined);
     setQuotationToken(page === 'quotation' ? options?.token : undefined);
     setPortalMode(page === 'client-portal' ? options?.portalMode : undefined);
@@ -267,6 +320,43 @@ export default function App() {
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
   };
+
+  if (!isWebsiteLive && !isAdminRoute) {
+    if (!launchStatusResolved) {
+      return <div className="min-h-screen bg-obsidian" aria-busy="true" />;
+    }
+    return (
+      <ComingSoonPage
+        initialServerNowMs={launchGate.serverNowMs}
+        onLaunchActivated={(nextState) => {
+          setLaunchGate(nextState);
+          setLaunchStatusResolved(true);
+        }}
+      />
+    );
+  }
+
+  if (!isWebsiteLive && isAdminRoute) {
+    return (
+      <div className="flex min-h-screen flex-col bg-obsidian text-warm-white">
+        <header className="sticky top-0 z-40 border-b border-border-grey bg-obsidian/95 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <BrandLogo variant="horizontal" tone="primary" size="nav" />
+            <span className="font-mono text-xs font-semibold tracking-wider text-gold-champagne">
+              Pre-Launch Studio Control
+            </span>
+          </div>
+        </header>
+
+        <main id="main-content" className="flex-1">
+          <StudioControlPage
+            onNavigate={navigate}
+            recoveryToken={adminRecoveryToken}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-obsidian text-warm-white">

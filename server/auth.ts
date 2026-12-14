@@ -7,6 +7,7 @@ import {
 } from 'express';
 import {getDb} from './db.ts';
 import {sendAdminPasswordRecoveryEmail} from './emailService.ts';
+import {isTrustedSameOrConfiguredOrigin} from './originSecurity.ts';
 
 export interface AuthenticatedAdmin {
   id: string;
@@ -204,24 +205,7 @@ function clearSessionCookie(req: Request, res: Response): void {
 }
 
 function verifySameOrigin(req: Request): boolean {
-  const origin = req.get('origin');
-  const host = req.get('x-forwarded-host') || req.get('host');
-  if (!origin) {
-    // Non-browser curl/same-origin requests without Origin header are allowed only if no mismatching Referer exists
-    const referer = req.get('referer');
-    if (!referer || !host) return true;
-    try {
-      return new URL(referer).host === host;
-    } catch {
-      return false;
-    }
-  }
-  if (!host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
+  return isTrustedSameOrConfiguredOrigin(req);
 }
 
 function pruneIpLimiter(now: number): void {

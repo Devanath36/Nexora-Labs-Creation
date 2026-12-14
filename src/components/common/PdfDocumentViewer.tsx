@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import {apiUrl} from '../../config/apiBase';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -110,7 +111,7 @@ export function PdfDocumentViewer({
           // Pass a copy because PDF.js transfers the buffer to its worker
           data = pdfBytes.slice();
         } else {
-          const response = await fetch(pdfUrl!, {
+          const response = await fetch(apiUrl(pdfUrl!), {
             credentials: 'include',
             cache: 'no-store',
             signal: abortController.signal,
@@ -347,7 +348,7 @@ export function PdfDocumentViewer({
           {/* Download Action */}
           {downloadUrl ? (
             <a
-              href={downloadUrl}
+              href={apiUrl(downloadUrl)}
               target="_blank"
               rel="noopener noreferrer"
               download={fileName}

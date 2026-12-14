@@ -1,3 +1,4 @@
+import {apiUrl} from '../config/apiBase';
 import {getAdminCsrfToken} from './adminAuthService';
 import {getAccessToken} from './gmailAuthService';
 
@@ -42,7 +43,7 @@ async function authorizedFetch(
 
   const csrfToken = getAdminCsrfToken();
 
-  return fetch(url, {
+  return fetch(apiUrl(url), {
     ...init,
     credentials: 'include',
     headers: {

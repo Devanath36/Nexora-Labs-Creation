@@ -1,3 +1,4 @@
+import {apiUrl} from '../config/apiBase';
 import {getAdminCsrfToken} from './adminAuthService';
 
 export const ADMIN_ENQUIRY_STATUSES = [
@@ -517,7 +518,7 @@ async function adminRequest<T>(
     ...(options.headers as Record<string, string> | undefined),
   };
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     credentials: 'include',
     headers,
@@ -904,7 +905,7 @@ export const adminWorkspaceService = {
     if (opts?.version) params.set('version', String(opts.version));
     if (opts?.disposition) params.set('disposition', opts.disposition);
     const qs = params.toString();
-    return `/api/admin/quotations/${encodeURIComponent(id)}/pdf${qs ? `?${qs}` : ''}`;
+    return apiUrl(`/api/admin/quotations/${encodeURIComponent(id)}/pdf${qs ? `?${qs}` : ''}`);
   },
 
   cancelQuotation(id: string, reason?: string) {
@@ -1232,7 +1233,7 @@ export const adminWorkspaceService = {
 export const clientQuotationService = {
   async fetchQuotation(token: string): Promise<ClientQuotationPayload> {
     const res = await fetch(
-      `/api/client/quotations/${encodeURIComponent(token)}`,
+      apiUrl(`/api/client/quotations/${encodeURIComponent(token)}`),
       {cache: 'no-store'}
     );
     const data = (await res.json().catch(() => ({}))) as ClientQuotationPayload & {
@@ -1249,7 +1250,7 @@ export const clientQuotationService = {
     note?: string
   ): Promise<{ok: boolean; status: string; acceptedVersion: number; respondedAt: string}> {
     const res = await fetch(
-      `/api/client/quotations/${encodeURIComponent(token)}/accept`,
+      apiUrl(`/api/client/quotations/${encodeURIComponent(token)}/accept`),
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -1274,7 +1275,7 @@ export const clientQuotationService = {
     message: string
   ): Promise<{ok: boolean; status: string; respondedAt: string}> {
     const res = await fetch(
-      `/api/client/quotations/${encodeURIComponent(token)}/revision`,
+      apiUrl(`/api/client/quotations/${encodeURIComponent(token)}/revision`),
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -1298,7 +1299,7 @@ export const clientQuotationService = {
     reason: string
   ): Promise<{ok: boolean; status: string; respondedAt: string}> {
     const res = await fetch(
-      `/api/client/quotations/${encodeURIComponent(token)}/reject`,
+      apiUrl(`/api/client/quotations/${encodeURIComponent(token)}/reject`),
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},

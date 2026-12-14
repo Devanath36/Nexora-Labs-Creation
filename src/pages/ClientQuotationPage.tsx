@@ -7,6 +7,7 @@ import {
   MessageSquare,
   XCircle,
 } from 'lucide-react';
+import {apiUrl} from '../config/apiBase';
 import {
   clientQuotationService,
   formatMoneyMinor,
@@ -233,7 +234,7 @@ export function ClientQuotationPage({token}: ClientQuotationPageProps) {
                 </p>
               </div>
               <a
-                href={`/api/client/quotations/${encodeURIComponent(token)}/pdf`}
+                href={apiUrl(`/api/client/quotations/${encodeURIComponent(token)}/pdf`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-gold bg-transparent px-4 py-2 text-xs font-semibold text-warm-white transition-colors hover:bg-gold hover:text-obsidian"

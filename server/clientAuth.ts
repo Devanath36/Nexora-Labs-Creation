@@ -11,6 +11,7 @@ import {
   sendClientInviteEmail,
   sendClientPasswordResetEmail,
 } from './emailService.ts';
+import {isTrustedSameOrConfiguredOrigin} from './originSecurity.ts';
 
 export interface AuthenticatedClient {
   accountId: string;
@@ -210,23 +211,7 @@ function clearClientSessionCookie(req: Request, res: Response): void {
 }
 
 function verifyClientSameOrigin(req: Request): boolean {
-  const origin = req.get('origin');
-  const referer = req.get('referer');
-  const host = req.get('x-forwarded-host') || req.get('host');
-  if (!host) return false;
-
-  const checkUrlHost = (urlString: string): boolean => {
-    try {
-      const parsed = new URL(urlString);
-      return parsed.host === host;
-    } catch {
-      return false;
-    }
-  };
-
-  if (origin) return checkUrlHost(origin);
-  if (referer) return checkUrlHost(referer);
-  return true;
+  return isTrustedSameOrConfiguredOrigin(req);
 }
 
 function checkClientRateLimit(ip: string): {allowed: boolean; retrySeconds: number} {

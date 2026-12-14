@@ -911,3 +911,68 @@ export async function sendAdminPasswordRecoveryEmail(params: {
     transporter.close();
   }
 }
+
+export async function sendLaunchLiveNotificationEmail(params: {
+  recipientEmail: string;
+  websiteUrl?: string;
+}): Promise<{sent: boolean; messageId?: string; reason?: string}> {
+  const {config, missingReason} = getSmtpConfig();
+  if (!config) {
+    return {sent: false, reason: missingReason || 'SMTP not configured.'};
+  }
+  const safeUrl = params.websiteUrl ? validateHttpUrl(params.websiteUrl) : null;
+
+  const transporter = createSmtpTransporter(config);
+  try {
+    await transporter.verify();
+    const info = await transporter.sendMail({
+      from: `"Nexora Labs Creation" <${config.user}>`,
+      to: params.recipientEmail,
+      replyTo: config.recipientEmail,
+      subject: 'We Are Live! – Nexora Labs Creation Official Launch',
+      html: `
+        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
+          <div style="background-color: #121313; padding: 26px 28px; border-bottom: 1px solid #B8955A;">
+            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Nexora Labs Creation · Official Live Launch</p>
+            <h1 style="margin: 10px 0 0; font-size: 22px; color: #F5F3EF;">We're Officially Live!</h1>
+          </div>
+          <div style="background-color: #121313; padding: 26px 28px; font-size: 14px; line-height: 1.65;">
+            <p style="margin: 0 0 14px; color: #F5F3EF;">
+              Thank you for subscribing to our launch announcement.
+            </p>
+            <p style="margin: 0 0 18px; color: #AAA9A3;">
+              <strong style="color: #D7BD8A;">Nexora Labs Creation</strong> is now officially live as scheduled on
+              <strong style="color: #F5F3EF;">06 January 2027 at 08:00 AM IST</strong>. You can now explore our services, pricing estimates, portfolio showcases, and project enquiry platform.
+            </p>
+            ${
+              safeUrl
+                ? `<p style="margin: 22px 0;"><a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700;">Visit Nexora Labs Creation</a></p>`
+                : ''
+            }
+            <p style="margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #333330; font-size: 12px; color: #AAA9A3;">
+              You received this one-time message because you registered your email for the Nexora Labs Creation launch notification.
+            </p>
+          </div>
+        </div>
+      `.trim(),
+      text: [
+        'Nexora Labs Creation · Official Live Launch',
+        '',
+        "We're Officially Live!",
+        '',
+        'Nexora Labs Creation officially launched on 06 January 2027 at 08:00 AM IST.',
+        safeUrl ? `Visit website: ${safeUrl}` : '',
+        '',
+        'You received this one-time email because you registered for the Nexora Labs Creation launch notification.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    });
+    return {sent: Boolean(info.messageId), messageId: info.messageId};
+  } catch (err) {
+    const details = classifySmtpError(err);
+    return {sent: false, reason: details.userMessage};
+  } finally {
+    transporter.close();
+  }
+}

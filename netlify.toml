@@ -1,0 +1,31 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Edge-level launch gate running on Netlify CDN before static serving or SPA fallback.
+# Uses server UTC time against 2027-01-06T02:30:00Z (08:00 AM IST) with no-store headers.
+[[edge_functions]]
+  path = "/*"
+  function = "launch-gate"
+
+# Prevent stale CDN or browser caching of SPA shell across launch activation
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    CDN-Cache-Control = "no-store"
+
+# Optional same-origin API reverse proxy (recommended if hosting frontend on Netlify
+# while keeping the Express + SQLite + PDF backend running on a persistent Node host).
+# Replace YOUR-EXPRESS-BACKEND.example.com with your live Express server origin and uncomment:
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR-EXPRESS-BACKEND.example.com/api/:splat"
+#   status = 200
+#   force = true
+
+# Single-Page Application fallback so direct routes work once launched (and /studio-control pre-launch)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

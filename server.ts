@@ -37,6 +37,16 @@ import {
   createAdminQuotationRouter,
   createClientQuotationRouter,
 } from './server/quotations.ts';
+import {isAllowedRequestOrigin} from './server/originSecurity.ts';
+import {
+  createLaunchGateMiddleware,
+  handleLaunchStatusGet,
+} from './server/launchGate.ts';
+import {
+  createAdminLaunchNotificationsRouter,
+  createPublicLaunchNotificationsRouter,
+  startLaunchNotificationScheduler,
+} from './server/launchNotifications.ts';
 
 interface EnquiryPayloadBody {
   fullName?: unknown;
@@ -389,6 +399,28 @@ async function startServer(): Promise<void> {
     next();
   });
 
+  app.use('/api', (req, res, next) => {
+    const originHeader = req.get('origin');
+    if (originHeader && isAllowedRequestOrigin(req, originHeader)) {
+      res.setHeader('Access-Control-Allow-Origin', originHeader);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-CSRF-Token'
+      );
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+      );
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Allow larger JSON bodies strictly on routes carrying base64 attachments or quotation PDFs
   const quotationPdfLimitMb = Math.min(
     75,
@@ -403,6 +435,15 @@ async function startServer(): Promise<void> {
   app.use('/api/portal/messages', attachmentJsonParser);
   app.use('/api/portal/enquiries', attachmentJsonParser);
   app.use(express.json({limit: '32kb'}));
+
+  const isProd = process.env.NODE_ENV === 'production';
+
+  app.get('/api/launch-status', handleLaunchStatusGet);
+
+  // Server-authoritative launch gate: enforces Coming Soon lock across public pages & APIs before launch
+  app.use(createLaunchGateMiddleware({isProd}));
+
+  app.use('/api/launch-notifications', createPublicLaunchNotificationsRouter());
 
   let lastStartupVerify:
     | (Awaited<ReturnType<typeof verifySmtpConnection>> & {checkedAt: string})
@@ -498,6 +539,13 @@ async function startServer(): Promise<void> {
     createAdminMessagesRouter()
   );
   app.use(
+    '/api/admin/launch-notifications',
+    requireAuth,
+    requireAdmin,
+    requireCsrf,
+    createAdminLaunchNotificationsRouter()
+  );
+  app.use(
     '/api/admin',
     requireAuth,
     requireAdmin,
@@ -526,7 +574,6 @@ async function startServer(): Promise<void> {
     createGmailRouter()
   );
 
-  const isProd = process.env.NODE_ENV === 'production';
   const rootDir = process.cwd();
 
   if (!isProd) {
@@ -542,6 +589,7 @@ async function startServer(): Promise<void> {
     app.get('*', (_req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Production build not found.');
@@ -552,6 +600,7 @@ async function startServer(): Promise<void> {
   const port = Number(process.env.PORT || 3000);
   app.listen(port, '0.0.0.0', () => {
     console.log(`Nexora Labs Creation server running on port ${port}`);
+    startLaunchNotificationScheduler();
     void verifySmtpConnection().then((status) => {
       lastStartupVerify = {...status, checkedAt: new Date().toISOString()};
       if (status.ok) {
