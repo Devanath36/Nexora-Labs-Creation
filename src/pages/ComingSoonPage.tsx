@@ -8,12 +8,10 @@ import {
 } from 'lucide-react';
 import {
   calculateLaunchCountdown,
-  calculateLaunchProgress,
   OFFICIAL_LAUNCH_CONFIG,
   padCountdownUnit,
   type LaunchCountdownSnapshot,
   type LaunchGateState,
-  type LaunchProgressSnapshot,
 } from '../config/launchConfig';
 import {apiUrl} from '../config/apiBase';
 import {BRAND_INFO, OWNER_CONTACT_CONFIG} from '../data/studioContent';
@@ -56,18 +54,6 @@ export function ComingSoonPage({
         : 0);
     return calculateLaunchCountdown(
       initialNow,
-      OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
-    );
-  });
-  const [progress, setProgress] = useState<LaunchProgressSnapshot>(() => {
-    const initialNow =
-      Date.now() +
-      (typeof initialServerNowMs === 'number'
-        ? initialServerNowMs - Date.now()
-        : 0);
-    return calculateLaunchProgress(
-      initialNow,
-      OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
       OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
     );
   });
@@ -122,13 +108,7 @@ export function ComingSoonPage({
         estimatedServerNow,
         OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
       );
-      const nextProgress = calculateLaunchProgress(
-        estimatedServerNow,
-        OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
-        OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
-      );
       setCountdown(next);
-      setProgress(nextProgress);
       if (next.isLive && !activating) {
         setActivating(true);
         void verifyWithServer();
@@ -269,21 +249,21 @@ export function ComingSoonPage({
         <LazyFuturisticBackdrop variant="fullpage" />
       </Suspense>
 
-      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[900px] flex-1 flex-col items-center justify-center px-[clamp(12px,3vw,24px)] py-[clamp(6px,1.2dvh,14px)]">
+      <main className="nx-cs-shell relative z-10 mx-auto flex min-h-0 min-w-0 w-full max-w-[min(88vw,1320px)] flex-1 flex-col items-center justify-center px-[clamp(12px,2.4vw,32px)] py-[clamp(8px,1.5dvh,22px)]">
         {/* Illuminated Brand Header */}
-        <div className="mb-[clamp(6px,1.2dvh,14px)] flex shrink-0 flex-col items-center text-center">
-          <p className="mb-[clamp(4px,0.8dvh,9px)] font-mono text-[clamp(0.52rem,1.45vw,0.66rem)] font-semibold tracking-[clamp(0.12em,0.32vw,0.24em)] text-gold-champagne/90 uppercase">
+        <header className="nx-cs-header mb-[clamp(10px,1.8dvh,22px)] flex w-full min-w-0 max-w-full shrink-0 flex-col items-center text-center">
+          <p className="nx-cs-eyebrow mb-[clamp(6px,1dvh,12px)] max-w-full break-words font-mono text-[clamp(0.56rem,1.2vw,0.78rem)] font-semibold tracking-[clamp(0.1em,0.28vw,0.24em)] text-gold-champagne/95 uppercase">
             THE NEXT GENERATION OF DIGITAL INNOVATION
           </p>
-          <div className="rounded-[14px] border border-gold/28 bg-charcoal/70 px-[clamp(12px,2vw,18px)] py-[clamp(5px,0.75dvh,8px)] backdrop-blur-md shadow-[0_0_18px_-12px_rgba(184,149,90,0.28)]">
+          <div className="nx-cs-lockup max-w-full min-w-0 rounded-2xl border border-gold/32 bg-charcoal/72 px-[clamp(14px,2.2vw,24px)] py-[clamp(6px,0.95dvh,11px)] backdrop-blur-md shadow-[0_0_24px_-12px_rgba(184,149,90,0.32)]">
             <BrandLogo variant="horizontal" tone="primary" size="nav" />
           </div>
-        </div>
+        </header>
 
         {/* Main Futuristic Obsidian Glass Frame */}
         <section
           aria-labelledby="spa-coming-soon-heading"
-          className="relative flex max-h-full w-full flex-col justify-center overflow-hidden rounded-[clamp(18px,2.4vw,24px)] border border-gold/36 bg-gradient-to-b from-graphite/85 via-charcoal/90 to-obsidian/95 px-[clamp(14px,3vw,36px)] py-[clamp(12px,2dvh,26px)] text-center backdrop-blur-xl shadow-[0_24px_64px_-24px_rgba(0,0,0,0.9),0_0_36px_-22px_rgba(184,149,90,0.18)]"
+          className="nx-cs-panel relative flex max-h-full min-h-0 min-w-0 w-full flex-col justify-center overflow-hidden rounded-[clamp(18px,2.2vw,28px)] border border-gold/38 bg-gradient-to-b from-graphite/85 via-charcoal/92 to-obsidian/96 px-[clamp(16px,4vw,56px)] py-[clamp(16px,2.8dvh,38px)] text-center backdrop-blur-xl shadow-[0_28px_72px_-24px_rgba(0,0,0,0.92),0_0_48px_-22px_rgba(184,149,90,0.2)]"
         >
           <span
             aria-hidden="true"
@@ -291,10 +271,10 @@ export function ComingSoonPage({
           />
 
           {/* Holographic Central Orbital Visualization */}
-          <div className="mb-[clamp(6px,1.2dvh,14px)] shrink-0">
+          <div className="nx-cs-core mb-[clamp(8px,1.6dvh,20px)] shrink-0">
             <Suspense
               fallback={
-                <div className="mx-auto h-[clamp(56px,9.5dvh,96px)] w-[clamp(56px,9.5dvh,96px)]" />
+                <div className="mx-auto h-[clamp(64px,10.8dvh,112px)] w-[clamp(64px,10.8dvh,112px)]" />
               }
             >
               <LazyHolographicCore viewportFit />
@@ -303,30 +283,30 @@ export function ComingSoonPage({
 
           <h1
             id="spa-coming-soon-heading"
-            className="font-display text-[clamp(1.22rem,min(4.2vw,4dvh),2.7rem)] font-bold leading-[1.06] tracking-tight text-warm-white"
+            className="nx-cs-title font-display text-[clamp(1.45rem,min(4.1vw,4.7dvh),3.35rem)] font-bold leading-[1.06] tracking-tight text-warm-white"
           >
             {isLive
               ? `${OFFICIAL_LAUNCH_CONFIG.projectName} Is Live!`
               : 'SOMETHING NEW IS COMING.'}
           </h1>
 
-          <p className="mx-auto mt-[clamp(5px,0.9dvh,11px)] max-w-[560px] text-[clamp(0.71rem,min(2.15vw,1.55dvh),0.96rem)] leading-[1.4] text-soft-grey">
+          <p className="nx-cs-lead mx-auto mt-[clamp(8px,1.35dvh,16px)] max-w-[700px] text-[clamp(0.78rem,min(2.05vw,1.85dvh),1.08rem)] leading-[1.5] text-soft-grey">
             We&apos;re building something exciting. A new space for innovation,
             collaboration and digital possibilities. The next chapter begins soon.
           </p>
 
-          <p className="mt-[clamp(4px,0.8dvh,10px)] font-mono text-[clamp(0.6rem,min(1.8vw,1.32dvh),0.78rem)] font-semibold tracking-[0.07em] text-gold-champagne">
+          <p className="nx-cs-schedule mt-[clamp(7px,1.2dvh,14px)] max-w-full break-words font-mono text-[clamp(0.66rem,min(1.7vw,1.55dvh),0.88rem)] font-semibold tracking-[0.08em] text-gold-champagne">
             {OFFICIAL_LAUNCH_CONFIG.launchDateDisplay} ·{' '}
             {OFFICIAL_LAUNCH_CONFIG.launchTimeDisplay}{' '}
             {OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation} (
             {OFFICIAL_LAUNCH_CONFIG.ianaTimezone})
           </p>
 
-          {/* Glassmorphic Rolling Countdown Cards */}
+          {/* Glassmorphic Rolling Countdown Cards — Hero Focal Point */}
           <div
             aria-live="off"
             aria-label="Time remaining until official launch"
-            className="mx-auto mt-[clamp(8px,1.5dvh,18px)] grid w-full max-w-[700px] grid-cols-4 items-stretch gap-[clamp(6px,1.4vw,16px)]"
+            className="nx-cs-grid mx-auto mt-[clamp(12px,2.3dvh,28px)] grid w-full max-w-[min(1080px,100%)] grid-cols-2 items-stretch gap-[clamp(10px,1.8vw,24px)] sm:grid-cols-4"
           >
             {timeUnits.map((unit) => (
               <AnimatedCountdownDigit
@@ -339,39 +319,12 @@ export function ComingSoonPage({
             ))}
           </div>
 
-          {/* Dynamic Real Launch Trajectory Progress Bar */}
-          <div className="mx-auto mt-[clamp(7px,1.25dvh,15px)] w-full max-w-[700px] rounded-[14px] border border-gold/25 bg-obsidian/70 px-3.5 py-[clamp(7px,1dvh,11px)] backdrop-blur-sm">
-            <div className="flex items-center justify-between gap-2 font-mono text-[clamp(0.58rem,1.4vw,0.68rem)]">
-              <span className="tracking-[0.14em] text-soft-grey uppercase">
-                Launch Progress
-              </span>
-              <span className="text-right font-semibold text-gold-champagne tabular-nums">
-                {progress.displayPercent} Complete
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Real-time countdown progress to official launch"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percentRounded}
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-graphite"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-gold via-gold-champagne to-warm-white transition-[width] duration-700"
-                style={{
-                  width: `${Math.max(1.5, progress.percentExact).toFixed(2)}%`,
-                }}
-              />
-            </div>
-          </div>
-
           {/* Prominent Gold Notify Me Button with Light Sweep Hover */}
-          <div className="mt-[clamp(8px,1.35dvh,16px)] flex justify-center">
+          <div className="nx-cs-cta-row mt-[clamp(14px,2.3dvh,28px)] flex justify-center">
             <button
               type="button"
               onClick={handleOpenModal}
-              className="group nx-notify-pulse relative inline-flex min-h-[clamp(36px,4.6dvh,45px)] w-full max-w-[280px] items-center justify-center gap-2 overflow-hidden rounded-full border border-gold-champagne/62 bg-gradient-to-br from-gold-champagne to-gold px-5 py-2 text-[clamp(0.72rem,1.8vw,0.84rem)] font-bold tracking-[0.06em] text-obsidian uppercase transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-champagne cursor-pointer"
+              className="nx-cs-cta group nx-notify-pulse relative inline-flex min-h-[clamp(42px,5.2dvh,52px)] w-full max-w-[340px] items-center justify-center gap-2.5 overflow-hidden rounded-full border border-gold-champagne/65 bg-gradient-to-br from-gold-champagne to-gold px-6 py-2.5 text-[clamp(0.76rem,1.55vw,0.94rem)] font-bold tracking-[0.06em] text-obsidian uppercase transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-champagne cursor-pointer"
             >
               <span
                 aria-hidden="true"
@@ -383,12 +336,12 @@ export function ComingSoonPage({
           </div>
 
           {/* Technology Feature Strip — Full Label Visibility, Zero Truncation */}
-          <div className="mx-auto mt-[clamp(8px,1.35dvh,16px)] w-full max-w-[700px] border-t border-border-grey/80 pt-[clamp(8px,1.1dvh,14px)]">
-            <ul className="grid grid-cols-2 items-stretch gap-[clamp(5px,1vw,10px)] font-mono text-[clamp(0.51rem,2.1vw,0.61rem)] font-semibold leading-[1.25] tracking-[clamp(0.03em,0.12vw,0.08em)] uppercase sm:grid-cols-4 sm:text-[clamp(0.5rem,1.02vw,0.61rem)] sm:tracking-[clamp(0.04em,0.1vw,0.08em)]">
+          <div className="nx-cs-strip-wrap mx-auto mt-[clamp(14px,2.2dvh,26px)] w-full max-w-[min(1080px,100%)] border-t border-border-grey/85 pt-[clamp(12px,1.8dvh,20px)]">
+            <ul className="nx-cs-strip grid grid-cols-2 items-stretch gap-[clamp(8px,1.25vw,16px)] font-mono text-[clamp(0.56rem,2.15vw,0.7rem)] font-semibold leading-[1.3] tracking-[clamp(0.04em,0.12vw,0.09em)] uppercase sm:grid-cols-4 sm:text-[clamp(0.56rem,0.96vw,0.76rem)] sm:tracking-[clamp(0.05em,0.1vw,0.1em)]">
               {TECH_FEATURE_PILLARS.map((item) => (
                 <li
                   key={item}
-                  className="flex min-w-0 items-center justify-center rounded-[10px] border border-border-grey/80 bg-obsidian/68 px-2 py-[clamp(5px,0.8dvh,8px)] text-center text-gold-champagne/92"
+                  className="nx-cs-strip-item flex min-w-0 items-center justify-center rounded-[12px] border border-border-grey/88 bg-obsidian/72 px-3 py-[clamp(8px,1.15dvh,13px)] text-center text-gold-champagne/94"
                 >
                   {item}
                 </li>
@@ -396,7 +349,7 @@ export function ComingSoonPage({
             </ul>
           </div>
 
-          <p className="mt-[clamp(5px,0.85dvh,10px)] font-mono text-[clamp(0.55rem,1.35vw,0.66rem)] text-soft-grey">
+          <p className="nx-cs-note mt-[clamp(8px,1.3dvh,15px)] max-w-full break-words font-mono text-[clamp(0.58rem,1.2vw,0.72rem)] text-soft-grey">
             {isLive
               ? 'Verifying official launch activation with server...'
               : `Server-synchronized schedule: ${OFFICIAL_LAUNCH_CONFIG.targetTimestampDisplay}`}
@@ -407,14 +360,14 @@ export function ComingSoonPage({
       {/* Notify Me for Launch Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-obsidian/85 p-4 backdrop-blur-sm"
+          className="nx-cs-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-obsidian/85 p-4 backdrop-blur-sm"
           onClick={() => setModalOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="spa-notify-modal-title"
-            className="w-full max-w-md rounded-2xl border border-gold/45 bg-gradient-to-b from-graphite via-charcoal to-obsidian p-6 text-left shadow-2xl sm:p-7"
+            className="nx-cs-modal my-auto w-full max-w-md rounded-2xl border border-gold/45 bg-gradient-to-b from-graphite via-charcoal to-obsidian p-6 text-left shadow-2xl sm:p-7"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -424,7 +377,7 @@ export function ComingSoonPage({
                 </p>
                 <h2
                   id="spa-notify-modal-title"
-                  className="mt-2 font-display text-2xl font-bold tracking-tight text-warm-white"
+                  className="nx-cs-modal-title mt-2 font-display text-2xl font-bold tracking-tight text-warm-white"
                 >
                   {subscribedSuccess
                     ? "YOU'RE ON THE LIST!"
@@ -537,8 +490,8 @@ export function ComingSoonPage({
       )}
 
       {/* Footer with verified direct contacts only — zero links to unreleased pages */}
-      <footer className="relative z-10 shrink-0 border-t border-border-grey/60 px-4 py-[clamp(7px,1.1dvh,13px)] text-center text-[clamp(0.62rem,1.5vw,0.74rem)] text-soft-grey">
-        <div className="mx-auto flex max-w-[900px] flex-col items-center justify-between gap-1.5 sm:flex-row sm:gap-3">
+      <footer className="nx-cs-footer relative z-10 shrink-0 border-t border-border-grey/60 px-[clamp(14px,2.4vw,32px)] py-[clamp(9px,1.25dvh,15px)] text-center text-[clamp(0.64rem,1.25vw,0.78rem)] text-soft-grey">
+        <div className="nx-cs-footer-inner mx-auto flex max-w-[min(88vw,1320px)] flex-col items-center justify-between gap-1.5 sm:flex-row sm:gap-4">
           <p>
             © 2027{' '}
             <strong className="font-semibold text-warm-white">
@@ -547,7 +500,7 @@ export function ComingSoonPage({
             · <span className="text-gold">{BRAND_INFO.affiliation}</span> · All
             Rights Reserved.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="nx-cs-footer-links flex flex-wrap items-center justify-center gap-5">
             <a
               href={`mailto:${OWNER_CONTACT_CONFIG.email}`}
               className="inline-flex items-center gap-1.5 text-soft-grey transition-colors hover:text-gold-champagne"

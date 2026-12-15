@@ -21,24 +21,24 @@ export function AnimatedCountdownDigit({
     <div
       className={`group relative flex h-full min-w-0 flex-col items-center justify-center overflow-hidden border backdrop-blur-md transition-colors duration-200 ${
         viewportFit
-          ? 'rounded-xl sm:rounded-2xl px-1.5 py-[clamp(9px,1.5dvh,18px)] sm:px-3'
+          ? 'nx-cs-card rounded-[clamp(12px,1.6vw,20px)] px-2 py-[clamp(12px,2.4dvh,30px)] sm:px-5'
           : 'rounded-2xl px-3 py-5 sm:py-6'
       } ${
         isLive
           ? 'border-gold-champagne/55 bg-charcoal/85 shadow-[inset_0_1px_0_rgba(215,189,138,0.22),0_0_24px_-16px_rgba(215,189,138,0.35)]'
-          : 'border-gold/35 bg-charcoal/75 shadow-[inset_0_1px_0_rgba(215,189,138,0.12),0_12px_24px_-16px_rgba(0,0,0,0.82)]'
+          : 'border-gold/38 bg-charcoal/80 shadow-[inset_0_1px_0_rgba(215,189,138,0.14),0_16px_32px_-18px_rgba(0,0,0,0.86)]'
       }`}
     >
       {/* Subtle metallic glass top hairline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-gold-champagne/50 to-transparent"
+        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-gold-champagne/55 to-transparent"
       />
 
       <div
         className={`relative flex items-center justify-center ${
           viewportFit
-            ? 'min-h-[clamp(1.45rem,4.1dvh,2.85rem)]'
+            ? 'nx-cs-card-value-wrap min-h-[clamp(1.85rem,5.6dvh,4.1rem)]'
             : 'min-h-[2.6rem] sm:min-h-[3.2rem]'
         }`}
       >
@@ -47,7 +47,7 @@ export function AnimatedCountdownDigit({
           data-testid={testId}
           className={`nx-digit-roll inline-block font-mono font-bold tracking-tight tabular-nums ${
             viewportFit
-              ? 'text-[clamp(1.18rem,min(4.4vw,4.1dvh),2.8rem)] leading-none'
+              ? 'nx-cs-card-value text-[clamp(1.75rem,min(5.4vw,5.6dvh),4rem)] leading-none'
               : 'text-3xl sm:text-5xl'
           } ${isLive ? 'text-gold-champagne' : 'text-warm-white'}`}
         >
@@ -58,7 +58,7 @@ export function AnimatedCountdownDigit({
       <span
         className={`font-mono font-semibold text-gold uppercase ${
           viewportFit
-            ? 'mt-1.5 text-[clamp(0.5rem,1.35vw,0.66rem)] tracking-[0.08em] sm:tracking-[0.18em]'
+            ? 'nx-cs-card-label mt-[clamp(6px,0.95dvh,11px)] text-[clamp(0.6rem,min(1.5vw,1.4dvh),0.84rem)] tracking-[clamp(0.1em,0.22vw,0.2em)]'
             : 'mt-2 text-[10px] tracking-[0.2em] sm:text-[11px]'
         }`}
       >

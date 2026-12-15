@@ -92,6 +92,8 @@ export function FuturisticLaunchBackdrop({
 
     const isMobile =
       typeof window !== 'undefined' && window.innerWidth < 640;
+    const isWideDesktop =
+      typeof window !== 'undefined' && window.innerWidth >= 1200;
     const isCoarsePointer =
       typeof window !== 'undefined' &&
       window.matchMedia('(pointer: coarse)').matches;
@@ -101,8 +103,21 @@ export function FuturisticLaunchBackdrop({
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const nodeCount =
-      variant === 'contained' ? (isMobile ? 16 : 26) : isMobile ? 20 : 40;
-    const maxDistance = isMobile ? 115 : 155;
+      variant === 'contained'
+        ? isMobile
+          ? 16
+          : 26
+        : isMobile
+          ? 20
+          : isWideDesktop
+            ? 52
+            : 40;
+    const maxDistance =
+      variant === 'contained' || !isWideDesktop
+        ? isMobile
+          ? 115
+          : 155
+        : 175;
     let nodes = createNeuralNodes(nodeCount, width, height);
 
     let pointerX = 0;
@@ -242,7 +257,9 @@ export function FuturisticLaunchBackdrop({
         className="absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(60% 48% at 50% 6%, rgba(184, 149, 90, 0.16) 0%, rgba(8, 9, 9, 0) 70%), radial-gradient(45% 40% at 50% 96%, rgba(215, 189, 138, 0.09) 0%, rgba(8, 9, 9, 0) 75%)',
+            variant === 'fullpage'
+              ? 'radial-gradient(78% 54% at 50% 4%, rgba(184, 149, 90, 0.17) 0%, rgba(8, 9, 9, 0) 74%), radial-gradient(48% 58% at 10% 52%, rgba(184, 149, 90, 0.08) 0%, rgba(8, 9, 9, 0) 70%), radial-gradient(48% 58% at 90% 52%, rgba(215, 189, 138, 0.08) 0%, rgba(8, 9, 9, 0) 70%), radial-gradient(62% 44% at 50% 96%, rgba(215, 189, 138, 0.11) 0%, rgba(8, 9, 9, 0) 76%)'
+              : 'radial-gradient(60% 48% at 50% 6%, rgba(184, 149, 90, 0.16) 0%, rgba(8, 9, 9, 0) 70%), radial-gradient(45% 40% at 50% 96%, rgba(215, 189, 138, 0.09) 0%, rgba(8, 9, 9, 0) 75%)',
         }}
       />
 
@@ -253,26 +270,30 @@ export function FuturisticLaunchBackdrop({
 
       {/* Circuit-board Architectural Gold Traces */}
       <svg
-        viewBox="0 0 1200 600"
+        viewBox="0 0 1440 600"
         preserveAspectRatio="xMidYMid slice"
         className="absolute inset-0 h-full w-full opacity-35"
         fill="none"
       >
         <g stroke="#B8955A" strokeOpacity="0.22" strokeWidth="1">
-          <path d="M40 120 H220 L265 165 H410" />
-          <path d="M1160 120 H980 L935 165 H790" />
-          <path d="M80 470 H260 L300 430 H440" />
-          <path d="M1120 470 H940 L900 430 H760" />
+          <path d="M20 110 H240 L290 160 H450" />
+          <path d="M1420 110 H1200 L1150 160 H990" />
+          <path d="M60 480 H280 L325 435 H470" />
+          <path d="M1380 480 H1160 L1115 435 H970" />
+          <path d="M0 290 H130 L165 255 H255" strokeOpacity="0.16" />
+          <path d="M1440 290 H1310 L1275 255 H1185" strokeOpacity="0.16" />
         </g>
         <g fill="#D7BD8A" fillOpacity="0.45">
-          <circle cx="220" cy="120" r="2.2" />
-          <circle cx="410" cy="165" r="2.5" />
-          <circle cx="980" cy="120" r="2.2" />
-          <circle cx="790" cy="165" r="2.5" />
-          <circle cx="260" cy="470" r="2.2" />
-          <circle cx="440" cy="430" r="2.5" />
-          <circle cx="940" cy="470" r="2.2" />
-          <circle cx="760" cy="430" r="2.5" />
+          <circle cx="240" cy="110" r="2.2" />
+          <circle cx="450" cy="160" r="2.5" />
+          <circle cx="1200" cy="110" r="2.2" />
+          <circle cx="990" cy="160" r="2.5" />
+          <circle cx="280" cy="480" r="2.2" />
+          <circle cx="470" cy="435" r="2.5" />
+          <circle cx="1160" cy="480" r="2.2" />
+          <circle cx="970" cy="435" r="2.5" />
+          <circle cx="255" cy="255" r="2" fillOpacity="0.34" />
+          <circle cx="1185" cy="255" r="2" fillOpacity="0.34" />
         </g>
       </svg>
 

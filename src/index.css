@@ -231,3 +231,348 @@
     }
   }
 }
+
+/* Coming Soon SPA mobile, landscape & extreme aspect-ratio responsive guards */
+@media (max-width: 639px) {
+  .nx-cs-shell {
+    max-width: 100%;
+  }
+  .nx-cs-panel {
+    padding: clamp(14px, 2.1dvh, 22px) clamp(12px, 3.6vw, 20px);
+  }
+  .nx-cs-grid {
+    gap: clamp(8px, 2.4vw, 12px);
+  }
+  .nx-cs-card {
+    padding: clamp(10px, 1.8dvh, 16px) 8px;
+  }
+  .nx-cs-card-value-wrap {
+    min-height: 1.8rem;
+  }
+  .nx-cs-card-value {
+    font-size: clamp(1.7rem, 7.6vw, 2.4rem);
+  }
+  .nx-cs-card-label {
+    font-size: clamp(0.58rem, 2.4vw, 0.72rem);
+  }
+}
+
+@media (max-width: 359px) {
+  .nx-cs-shell {
+    padding-inline: 8px;
+  }
+  .nx-cs-panel {
+    padding-inline: 10px;
+  }
+  .nx-cs-eyebrow {
+    font-size: 0.49rem;
+    letter-spacing: 0.06em;
+  }
+  .nx-cs-lockup {
+    padding: 4px 10px;
+  }
+  .nx-cs-grid {
+    gap: 6px;
+  }
+  .nx-cs-card {
+    padding: 8px 4px;
+  }
+  .nx-cs-card-value-wrap {
+    min-height: 1.45rem;
+  }
+  .nx-cs-card-value {
+    font-size: clamp(1.35rem, 6.8vw, 1.75rem);
+  }
+  .nx-cs-card-label {
+    font-size: 0.5rem;
+    letter-spacing: 0.06em;
+  }
+  .nx-cs-strip {
+    gap: 5px;
+  }
+  .nx-cs-strip-item {
+    padding: 5px 5px;
+    font-size: 0.48rem;
+    letter-spacing: 0.02em;
+  }
+  .nx-cs-footer {
+    padding-inline: 10px;
+    font-size: 0.56rem;
+  }
+  .nx-cs-footer-links {
+    gap: 10px;
+  }
+}
+
+@media (max-height: 660px) {
+  .nx-cs-shell {
+    padding-block: 6px;
+  }
+  .nx-cs-header {
+    margin-bottom: 6px;
+  }
+  .nx-cs-eyebrow {
+    margin-bottom: 4px;
+  }
+  .nx-cs-lockup {
+    padding: 5px 14px;
+  }
+  .nx-cs-panel {
+    padding-block: 12px;
+  }
+  .nx-cs-core {
+    margin-bottom: 6px;
+  }
+  .nx-cs-orbital {
+    width: 52px;
+    height: 52px;
+  }
+  .nx-cs-medallion {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .nx-cs-medallion-symbol {
+    height: 18px;
+  }
+  .nx-cs-lead {
+    margin-top: 5px;
+    line-height: 1.32;
+  }
+  .nx-cs-schedule {
+    margin-top: 4px;
+  }
+  .nx-cs-grid {
+    margin-top: 9px;
+  }
+  .nx-cs-card {
+    padding: 8px 6px;
+  }
+  .nx-cs-cta-row {
+    margin-top: 9px;
+  }
+  .nx-cs-cta {
+    min-height: 36px;
+    padding: 7px 20px;
+  }
+  .nx-cs-strip-wrap {
+    margin-top: 9px;
+    padding-top: 8px;
+  }
+  .nx-cs-strip {
+    gap: 6px;
+  }
+  .nx-cs-strip-item {
+    padding: 5px 6px;
+  }
+  .nx-cs-note {
+    margin-top: 5px;
+  }
+  .nx-cs-footer {
+    padding-block: 6px;
+  }
+}
+
+@media (max-height: 540px) {
+  .nx-cs-shell {
+    padding-block: 4px;
+  }
+  .nx-cs-header {
+    margin-bottom: 4px;
+  }
+  .nx-cs-eyebrow {
+    margin-bottom: 2px;
+    font-size: 0.48rem;
+  }
+  .nx-cs-lockup {
+    padding: 3px 11px;
+  }
+  .nx-cs-lockup svg {
+    height: 20px;
+  }
+  .nx-cs-panel {
+    padding: 8px clamp(12px, 2.8vw, 28px);
+    border-radius: 15px;
+  }
+  .nx-cs-core {
+    margin-bottom: 4px;
+  }
+  .nx-cs-orbital {
+    width: 40px;
+    height: 40px;
+  }
+  .nx-cs-medallion {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .nx-cs-medallion-symbol {
+    height: 13px;
+  }
+  .nx-cs-title {
+    font-size: clamp(1.08rem, min(3.4vw, 4dvh), 1.85rem);
+  }
+  .nx-cs-lead {
+    margin-top: 3px;
+    font-size: clamp(0.65rem, min(1.9vw, 2.2dvh), 0.84rem);
+    line-height: 1.25;
+  }
+  .nx-cs-schedule {
+    margin-top: 3px;
+    font-size: clamp(0.56rem, 1.75dvh, 0.72rem);
+  }
+  .nx-cs-grid {
+    margin-top: 7px;
+    gap: clamp(6px, 1.3vw, 14px);
+  }
+  .nx-cs-card {
+    padding: 6px 5px;
+    border-radius: 10px;
+  }
+  .nx-cs-card-value-wrap {
+    min-height: 1.25rem;
+  }
+  .nx-cs-card-value {
+    font-size: clamp(1.1rem, 4.4dvh, 1.95rem);
+  }
+  .nx-cs-card-label {
+    margin-top: 3px;
+    font-size: 0.5rem;
+  }
+  .nx-cs-cta-row {
+    margin-top: 7px;
+  }
+  .nx-cs-cta {
+    min-height: 32px;
+    padding: 5px 18px;
+    font-size: 0.7rem;
+  }
+  .nx-cs-strip-wrap {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .nx-cs-strip {
+    gap: 6px;
+  }
+  .nx-cs-strip-item {
+    padding: 4px 6px;
+    font-size: clamp(0.48rem, 1vw, 0.58rem);
+    border-radius: 8px;
+  }
+  .nx-cs-note {
+    margin-top: 4px;
+    font-size: 0.52rem;
+  }
+  .nx-cs-footer {
+    padding: 4px 16px;
+    font-size: 0.58rem;
+  }
+  .nx-cs-modal {
+    padding: 18px;
+  }
+  .nx-cs-modal-title {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 540px) {
+  .nx-cs-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nx-cs-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nx-cs-footer-inner {
+    flex-direction: row;
+    text-align: left;
+    gap: 12px;
+  }
+}
+
+@media (max-height: 415px) {
+  .nx-cs-shell {
+    padding: 3px 12px;
+  }
+  .nx-cs-header {
+    margin-bottom: 3px;
+  }
+  .nx-cs-panel {
+    padding: 6px 16px;
+  }
+  .nx-cs-core {
+    display: none;
+  }
+  .nx-cs-lead {
+    margin-top: 2px;
+    font-size: 0.64rem;
+    line-height: 1.2;
+  }
+  .nx-cs-grid {
+    margin-top: 5px;
+  }
+  .nx-cs-card {
+    padding: 4px;
+  }
+  .nx-cs-card-value-wrap {
+    min-height: 1.05rem;
+  }
+  .nx-cs-card-value {
+    font-size: clamp(1rem, 4.3dvh, 1.5rem);
+  }
+  .nx-cs-cta-row {
+    margin-top: 5px;
+  }
+  .nx-cs-cta {
+    min-height: 29px;
+    padding: 4px 16px;
+    font-size: 0.65rem;
+  }
+  .nx-cs-strip-wrap {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .nx-cs-strip-item {
+    padding: 3px 5px;
+    font-size: 0.47rem;
+  }
+  .nx-cs-note {
+    margin-top: 3px;
+    font-size: 0.5rem;
+  }
+  .nx-cs-footer {
+    padding: 3px 14px;
+    font-size: 0.54rem;
+  }
+}
+
+@media (min-width: 520px) and (max-height: 415px) {
+  .nx-cs-header {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 3px;
+  }
+  .nx-cs-eyebrow {
+    margin: 0;
+    text-align: left;
+  }
+}
+
+@media (max-height: 345px) {
+  .nx-cs-note {
+    display: none;
+  }
+  .nx-cs-lead {
+    display: none;
+  }
+  .nx-cs-panel {
+    padding-block: 5px;
+  }
+}
+
+@media (min-aspect-ratio: 21/9) {
+  .nx-cs-shell {
+    max-width: min(88vw, 1320px);
+  }
+}
+

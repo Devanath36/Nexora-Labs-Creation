@@ -17,16 +17,14 @@ export function renderComingSoonHtml(
   gate: LaunchGateState,
   options?: {launchStatusUrl?: string}
 ): string {
-  const {countdown, progress} = gate;
+  const {countdown} = gate;
   const daysStr = padCountdownUnit(countdown.days);
   const hoursStr = padCountdownUnit(countdown.hours);
   const minutesStr = padCountdownUnit(countdown.minutes);
   const secondsStr = padCountdownUnit(countdown.seconds);
 
-  const safeStartMs = Math.trunc(gate.countdownStartMs);
   const safeServerNowMs = Math.trunc(gate.serverNowMs);
   const safeTargetMs = Math.trunc(gate.targetTimestampMs);
-  const initialPercentWidth = Math.max(1.5, progress.percentExact).toFixed(2);
   const launchStatusUrl =
     options?.launchStatusUrl?.trim() || '/api/launch-status';
 
@@ -99,8 +97,10 @@ export function renderComingSoonHtml(
         position: absolute;
         inset: 0;
         background-image:
-          radial-gradient(62% 46% at 50% 4%, rgba(184, 149, 90, 0.17) 0%, rgba(8, 9, 9, 0) 70%),
-          radial-gradient(50% 42% at 50% 96%, rgba(215, 189, 138, 0.1) 0%, rgba(8, 9, 9, 0) 76%);
+          radial-gradient(78% 54% at 50% 4%, rgba(184, 149, 90, 0.17) 0%, rgba(8, 9, 9, 0) 74%),
+          radial-gradient(48% 58% at 10% 52%, rgba(184, 149, 90, 0.08) 0%, rgba(8, 9, 9, 0) 70%),
+          radial-gradient(48% 58% at 90% 52%, rgba(215, 189, 138, 0.08) 0%, rgba(8, 9, 9, 0) 70%),
+          radial-gradient(62% 44% at 50% 96%, rgba(215, 189, 138, 0.11) 0%, rgba(8, 9, 9, 0) 76%);
       }
 
       .nx-perspective-wrap {
@@ -167,9 +167,10 @@ export function renderComingSoonHtml(
         position: relative;
         z-index: 1;
         width: 100%;
-        max-width: 900px;
+        min-width: 0;
+        max-width: min(88vw, 1320px);
         margin: 0 auto;
-        padding: clamp(6px, 1.2dvh, 14px) clamp(12px, 3vw, 24px);
+        padding: clamp(8px, 1.5dvh, 22px) clamp(12px, 2.4vw, 32px);
         flex: 1 1 auto;
         min-height: 0;
         display: flex;
@@ -178,34 +179,47 @@ export function renderComingSoonHtml(
         justify-content: center;
       }
 
+      .gate-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-width: 0;
+        flex-shrink: 0;
+        margin-bottom: clamp(10px, 1.8dvh, 22px);
+      }
+
       .hero-eyebrow {
-        margin: 0 0 clamp(4px, 0.8dvh, 9px);
+        margin: 0 0 clamp(6px, 1dvh, 12px);
+        max-width: 100%;
+        overflow-wrap: break-word;
         text-align: center;
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.52rem, 1.45vw, 0.66rem);
+        font-size: clamp(0.56rem, 1.2vw, 0.78rem);
         font-weight: 600;
-        letter-spacing: clamp(0.12em, 0.32vw, 0.24em);
+        letter-spacing: clamp(0.1em, 0.28vw, 0.24em);
         text-transform: uppercase;
-        color: rgba(215, 189, 138, 0.92);
+        color: rgba(215, 189, 138, 0.94);
         flex-shrink: 0;
       }
 
       .brand-lockup {
         display: inline-flex;
         align-items: center;
-        gap: 11px;
-        padding: clamp(5px, 0.75dvh, 8px) clamp(12px, 2vw, 18px);
-        margin-bottom: clamp(6px, 1.2dvh, 14px);
-        border-radius: 14px;
-        border: 1px solid rgba(184, 149, 90, 0.28);
-        background: rgba(18, 19, 19, 0.68);
-        backdrop-filter: blur(10px);
-        box-shadow: 0 0 18px -12px rgba(184, 149, 90, 0.28);
+        gap: 13px;
+        max-width: 100%;
+        padding: clamp(6px, 0.95dvh, 11px) clamp(14px, 2.2vw, 24px);
+        border-radius: 16px;
+        border: 1px solid rgba(184, 149, 90, 0.32);
+        background: rgba(18, 19, 19, 0.72);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 0 24px -12px rgba(184, 149, 90, 0.32);
         flex-shrink: 0;
       }
 
       .brand-lockup svg {
-        width: clamp(26px, 4vw, 32px);
+        width: clamp(28px, 3.2vw, 38px);
         height: auto;
         flex-shrink: 0;
       }
@@ -214,12 +228,13 @@ export function renderComingSoonHtml(
         display: flex;
         flex-direction: column;
         line-height: 1;
+        min-width: 0;
       }
 
       .brand-title {
         font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
         font-weight: 700;
-        font-size: clamp(0.84rem, 1.8vw, 0.98rem);
+        font-size: clamp(0.88rem, 1.55vw, 1.12rem);
         letter-spacing: 0.06em;
         text-transform: uppercase;
         color: var(--warm-white);
@@ -228,7 +243,7 @@ export function renderComingSoonHtml(
       .brand-sub {
         margin-top: 4px;
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.52rem, 1.2vw, 0.6rem);
+        font-size: clamp(0.54rem, 0.95vw, 0.66rem);
         font-weight: 500;
         letter-spacing: 0.26em;
         text-transform: uppercase;
@@ -239,15 +254,17 @@ export function renderComingSoonHtml(
       .gate-panel {
         position: relative;
         width: 100%;
+        min-width: 0;
         max-height: 100%;
-        border-radius: clamp(18px, 2.4vw, 24px);
-        border: 1px solid rgba(184, 149, 90, 0.36);
+        min-height: 0;
+        border-radius: clamp(18px, 2.2vw, 28px);
+        border: 1px solid rgba(184, 149, 90, 0.38);
         background: linear-gradient(170deg, rgba(27, 28, 27, 0.84) 0%, rgba(18, 19, 19, 0.92) 52%, rgba(8, 9, 9, 0.96) 100%);
         backdrop-filter: blur(16px);
         box-shadow:
-          0 24px 64px -24px rgba(0, 0, 0, 0.9),
-          0 0 36px -22px rgba(184, 149, 90, 0.18);
-        padding: clamp(12px, 2dvh, 26px) clamp(14px, 3vw, 36px);
+          0 28px 72px -24px rgba(0, 0, 0, 0.92),
+          0 0 48px -22px rgba(184, 149, 90, 0.2);
+        padding: clamp(16px, 2.8dvh, 38px) clamp(16px, 4vw, 56px);
         text-align: center;
         overflow: hidden;
         display: flex;
@@ -281,9 +298,9 @@ export function renderComingSoonHtml(
 
       .holo-core {
         position: relative;
-        width: clamp(56px, 9.5dvh, 96px);
-        height: clamp(56px, 9.5dvh, 96px);
-        margin: 0 auto clamp(6px, 1.2dvh, 14px);
+        width: clamp(64px, 10.8dvh, 112px);
+        height: clamp(64px, 10.8dvh, 112px);
+        margin: 0 auto clamp(8px, 1.6dvh, 20px);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -295,23 +312,23 @@ export function renderComingSoonHtml(
         position: absolute;
         inset: 8px;
         border-radius: 999px;
-        filter: blur(12px);
-        background: radial-gradient(circle, rgba(215, 189, 138, 0.16) 0%, rgba(184, 149, 90, 0.06) 50%, transparent 75%);
+        filter: blur(14px);
+        background: radial-gradient(circle, rgba(215, 189, 138, 0.18) 0%, rgba(184, 149, 90, 0.07) 52%, transparent 76%);
       }
 
       .holo-ring-outer {
         position: absolute;
         inset: 0;
         border-radius: 999px;
-        border: 1px solid rgba(184, 149, 90, 0.35);
+        border: 1px solid rgba(184, 149, 90, 0.38);
         animation: nx-spin-orbit 34s linear infinite;
       }
 
       .holo-ring-inner {
         position: absolute;
-        inset: 9px;
+        inset: 10px;
         border-radius: 999px;
-        border: 1px dashed rgba(215, 189, 138, 0.3);
+        border: 1px dashed rgba(215, 189, 138, 0.32);
         animation: nx-spin-orbit-rev 28s linear infinite;
       }
 
@@ -339,21 +356,21 @@ export function renderComingSoonHtml(
       .holo-medallion {
         position: relative;
         z-index: 2;
-        width: clamp(34px, 5.2dvh, 52px);
-        height: clamp(34px, 5.2dvh, 52px);
-        border-radius: 12px;
-        border: 1px solid rgba(184, 149, 90, 0.45);
-        background: rgba(8, 9, 9, 0.92);
+        width: clamp(38px, 6.2dvh, 64px);
+        height: clamp(38px, 6.2dvh, 64px);
+        border-radius: 15px;
+        border: 1px solid rgba(184, 149, 90, 0.5);
+        background: rgba(8, 9, 9, 0.94);
         display: flex;
         align-items: center;
         justify-content: center;
         box-shadow:
-          inset 0 1px 0 rgba(215, 189, 138, 0.2),
-          0 0 18px rgba(184, 149, 90, 0.2);
+          inset 0 1px 0 rgba(215, 189, 138, 0.24),
+          0 0 22px rgba(184, 149, 90, 0.24);
       }
 
       .holo-medallion svg {
-        width: clamp(19px, 3dvh, 29px);
+        width: clamp(22px, 3.6dvh, 36px);
         height: auto;
       }
 
@@ -361,38 +378,40 @@ export function renderComingSoonHtml(
         margin: 0;
         font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
         font-weight: 700;
-        font-size: clamp(1.22rem, min(4.2vw, 4dvh), 2.7rem);
+        font-size: clamp(1.45rem, min(4.1vw, 4.7dvh), 3.35rem);
         line-height: 1.06;
         letter-spacing: -0.02em;
         color: var(--warm-white);
       }
 
       .lead-copy {
-        margin: clamp(5px, 0.9dvh, 11px) auto 0;
-        max-width: 560px;
-        font-size: clamp(0.71rem, min(2.15vw, 1.55dvh), 0.96rem);
-        line-height: 1.4;
+        margin: clamp(8px, 1.35dvh, 16px) auto 0;
+        max-width: 700px;
+        font-size: clamp(0.78rem, min(2.05vw, 1.85dvh), 1.08rem);
+        line-height: 1.5;
         color: var(--soft-grey);
       }
 
       .launch-schedule-pill {
-        margin: clamp(4px, 0.8dvh, 10px) auto 0;
+        margin: clamp(7px, 1.2dvh, 14px) auto 0;
+        max-width: 100%;
+        overflow-wrap: break-word;
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.6rem, min(1.8vw, 1.32dvh), 0.78rem);
+        font-size: clamp(0.66rem, min(1.7vw, 1.55dvh), 0.88rem);
         font-weight: 600;
-        letter-spacing: 0.07em;
+        letter-spacing: 0.08em;
         color: var(--gold-champagne);
       }
 
-      /* Countdown Grid & Rolling Digit Effect */
+      /* Countdown Grid & Rolling Digit Effect — Hero Visual Focus */
       .countdown-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
-        gap: clamp(6px, 1.4vw, 16px);
-        margin: clamp(8px, 1.5dvh, 18px) auto 0;
+        gap: clamp(10px, 1.8vw, 24px);
+        margin: clamp(12px, 2.3dvh, 28px) auto 0;
         width: 100%;
-        max-width: 700px;
+        max-width: min(1080px, 100%);
       }
 
       .countdown-card {
@@ -403,24 +422,24 @@ export function renderComingSoonHtml(
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: clamp(9px, 1.5dvh, 18px) clamp(4px, 1vw, 12px);
-        border-radius: clamp(10px, 1.5vw, 16px);
-        border: 1px solid rgba(184, 149, 90, 0.35);
-        background: linear-gradient(180deg, rgba(18, 19, 19, 0.82) 0%, rgba(8, 9, 9, 0.94) 100%);
+        padding: clamp(12px, 2.4dvh, 30px) clamp(8px, 1.6vw, 22px);
+        border-radius: clamp(12px, 1.6vw, 20px);
+        border: 1px solid rgba(184, 149, 90, 0.38);
+        background: linear-gradient(180deg, rgba(20, 21, 21, 0.86) 0%, rgba(8, 9, 9, 0.95) 100%);
         backdrop-filter: blur(12px);
         box-shadow:
-          inset 0 1px 0 rgba(215, 189, 138, 0.12),
-          0 12px 24px -16px rgba(0, 0, 0, 0.82);
+          inset 0 1px 0 rgba(215, 189, 138, 0.14),
+          0 16px 32px -18px rgba(0, 0, 0, 0.86);
         overflow: hidden;
       }
 
       .countdown-card::before {
         content: "";
         position: absolute;
-        inset-inline: 14px;
+        inset-inline: 18px;
         top: 0;
         height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(215, 189, 138, 0.5), transparent);
+        background: linear-gradient(90deg, transparent, rgba(215, 189, 138, 0.56), transparent);
       }
 
       @keyframes nx-digit-roll {
@@ -432,7 +451,7 @@ export function renderComingSoonHtml(
         display: inline-block;
         font-family: "JetBrains Mono", ui-monospace, monospace;
         font-weight: 700;
-        font-size: clamp(1.18rem, min(4.4vw, 4.1dvh), 2.8rem);
+        font-size: clamp(1.75rem, min(5.4vw, 5.6dvh), 4rem);
         line-height: 1;
         letter-spacing: -0.03em;
         font-variant-numeric: tabular-nums;
@@ -444,62 +463,13 @@ export function renderComingSoonHtml(
       }
 
       .countdown-label {
-        margin-top: clamp(4px, 0.6dvh, 7px);
+        margin-top: clamp(6px, 0.95dvh, 11px);
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.5rem, 1.35vw, 0.66rem);
+        font-size: clamp(0.6rem, min(1.5vw, 1.4dvh), 0.84rem);
         font-weight: 600;
-        letter-spacing: clamp(0.07em, 0.2vw, 0.18em);
+        letter-spacing: clamp(0.1em, 0.22vw, 0.2em);
         text-transform: uppercase;
         color: var(--gold);
-      }
-
-      /* Launch Progress Bar */
-      .progress-panel {
-        margin: clamp(7px, 1.25dvh, 15px) auto 0;
-        width: 100%;
-        max-width: 700px;
-        border-radius: 14px;
-        border: 1px solid rgba(184, 149, 90, 0.25);
-        background: rgba(8, 9, 9, 0.72);
-        padding: clamp(7px, 1dvh, 11px) 14px;
-      }
-
-      .progress-meta {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.58rem, 1.4vw, 0.68rem);
-      }
-
-      .progress-label {
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--soft-grey);
-      }
-
-      .progress-percent {
-        font-weight: 600;
-        color: var(--gold-champagne);
-        font-variant-numeric: tabular-nums;
-        text-align: right;
-      }
-
-      .progress-track {
-        margin-top: 6px;
-        width: 100%;
-        height: 6px;
-        border-radius: 999px;
-        background-color: var(--graphite);
-        overflow: hidden;
-      }
-
-      .progress-fill {
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, var(--gold) 0%, var(--gold-champagne) 65%, var(--warm-white) 100%);
-        transition: width 0.7s ease;
       }
 
       /* Notify Me Gold CTA with Light Sweep & Subtle Pulse */
@@ -513,7 +483,7 @@ export function renderComingSoonHtml(
       }
 
       .notify-cta-row {
-        margin: clamp(8px, 1.35dvh, 16px) auto 0;
+        margin: clamp(14px, 2.3dvh, 28px) auto 0;
         display: flex;
         justify-content: center;
       }
@@ -524,17 +494,17 @@ export function renderComingSoonHtml(
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 9px;
+        gap: 10px;
         width: 100%;
-        max-width: 280px;
-        min-height: clamp(36px, 4.6dvh, 45px);
-        padding: 8px 20px;
+        max-width: 340px;
+        min-height: clamp(42px, 5.2dvh, 52px);
+        padding: 10px 26px;
         border-radius: 999px;
-        border: 1px solid rgba(239, 224, 190, 0.62);
+        border: 1px solid rgba(239, 224, 190, 0.65);
         background: linear-gradient(135deg, #D7BD8A 0%, #B8955A 100%);
         color: #080909;
         font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-        font-size: clamp(0.72rem, 1.8vw, 0.84rem);
+        font-size: clamp(0.76rem, 1.55vw, 0.94rem);
         font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -570,16 +540,16 @@ export function renderComingSoonHtml(
 
       /* Tech Feature Strip — Full Label Visibility, Zero Truncation */
       .tech-strip {
-        margin: clamp(8px, 1.35dvh, 16px) auto 0;
-        padding: clamp(8px, 1.1dvh, 14px) 0 0;
+        margin: clamp(14px, 2.2dvh, 26px) auto 0;
+        padding: clamp(12px, 1.8dvh, 20px) 0 0;
         width: 100%;
-        max-width: 700px;
-        border-top: 1px solid rgba(51, 51, 48, 0.82);
+        max-width: min(1080px, 100%);
+        border-top: 1px solid rgba(51, 51, 48, 0.85);
         list-style: none;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
-        gap: clamp(5px, 1vw, 10px);
+        gap: clamp(8px, 1.25vw, 16px);
       }
 
       .tech-strip-item {
@@ -588,23 +558,25 @@ export function renderComingSoonHtml(
         justify-content: center;
         text-align: center;
         min-width: 0;
-        border: 1px solid rgba(51, 51, 48, 0.85);
-        border-radius: 10px;
-        background-color: rgba(8, 9, 9, 0.68);
-        padding: clamp(5px, 0.8dvh, 8px) 8px;
+        border: 1px solid rgba(51, 51, 48, 0.88);
+        border-radius: 12px;
+        background-color: rgba(8, 9, 9, 0.72);
+        padding: clamp(8px, 1.15dvh, 13px) 12px;
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.51rem, 2.1vw, 0.61rem);
+        font-size: clamp(0.56rem, 2.15vw, 0.7rem);
         font-weight: 600;
-        line-height: 1.25;
-        letter-spacing: clamp(0.03em, 0.12vw, 0.08em);
+        line-height: 1.3;
+        letter-spacing: clamp(0.04em, 0.12vw, 0.09em);
         text-transform: uppercase;
-        color: rgba(215, 189, 138, 0.92);
+        color: rgba(215, 189, 138, 0.94);
       }
 
       .status-note {
-        margin: clamp(5px, 0.85dvh, 10px) auto 0;
+        margin: clamp(8px, 1.3dvh, 15px) auto 0;
+        max-width: 100%;
+        overflow-wrap: break-word;
         font-family: "JetBrains Mono", ui-monospace, monospace;
-        font-size: clamp(0.55rem, 1.35vw, 0.66rem);
+        font-size: clamp(0.58rem, 1.2vw, 0.72rem);
         color: var(--soft-grey);
       }
 
@@ -614,7 +586,7 @@ export function renderComingSoonHtml(
         inset: 0;
         z-index: 50;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
         padding: 16px;
         overflow-y: auto;
@@ -630,6 +602,7 @@ export function renderComingSoonHtml(
         position: relative;
         width: 100%;
         max-width: 460px;
+        margin: auto;
         border-radius: 20px;
         border: 1px solid rgba(184, 149, 90, 0.45);
         background: linear-gradient(170deg, #1B1C1B 0%, #121313 55%, #080909 100%);
@@ -833,20 +806,20 @@ export function renderComingSoonHtml(
         position: relative;
         z-index: 1;
         flex-shrink: 0;
-        padding: clamp(7px, 1.1dvh, 13px) 18px;
-        font-size: clamp(0.62rem, 1.5vw, 0.74rem);
+        padding: clamp(9px, 1.25dvh, 15px) clamp(14px, 2.4vw, 32px);
+        font-size: clamp(0.64rem, 1.25vw, 0.78rem);
         color: var(--soft-grey);
         border-top: 1px solid rgba(51, 51, 48, 0.55);
       }
 
       .gate-footer-inner {
-        max-width: 900px;
+        max-width: min(88vw, 1320px);
         margin: 0 auto;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: space-between;
-        gap: 5px;
+        gap: 6px;
         text-align: center;
       }
 
@@ -864,13 +837,13 @@ export function renderComingSoonHtml(
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: clamp(12px, 2.4vw, 18px);
+        gap: clamp(14px, 2.4vw, 22px);
       }
 
       .footer-link {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
         color: var(--soft-grey);
         text-decoration: none;
         transition: color 0.15s ease;
@@ -886,15 +859,274 @@ export function renderComingSoonHtml(
       }
 
       @media (min-width: 640px) {
+        .countdown-grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
         .tech-strip {
           grid-template-columns: repeat(4, minmax(0, 1fr));
         }
         .tech-strip-item {
-          font-size: clamp(0.5rem, 1.02vw, 0.61rem);
-          letter-spacing: clamp(0.04em, 0.1vw, 0.08em);
+          font-size: clamp(0.56rem, 0.96vw, 0.76rem);
+          letter-spacing: clamp(0.05em, 0.1vw, 0.1em);
         }
         .notify-btn-row {
           flex-direction: row;
+        }
+        .gate-footer-inner {
+          flex-direction: row;
+          text-align: left;
+          gap: 16px;
+        }
+      }
+
+      /* Mobile portrait refinements (< 640px): spacious 2x2 countdown & comfortable reading */
+      @media (max-width: 639px) {
+        .gate-shell {
+          max-width: 100%;
+        }
+        .gate-panel {
+          padding: clamp(14px, 2.1dvh, 22px) clamp(12px, 3.6vw, 20px);
+        }
+        .countdown-grid {
+          gap: clamp(8px, 2.4vw, 12px);
+        }
+        .countdown-card {
+          padding: clamp(10px, 1.8dvh, 16px) 8px;
+        }
+        .countdown-value {
+          font-size: clamp(1.7rem, 7.6vw, 2.4rem);
+        }
+        .countdown-label {
+          font-size: clamp(0.58rem, 2.4vw, 0.72rem);
+        }
+      }
+
+      /* Ultra-narrow mobile portrait (280px - 359px, e.g. Fold / iPhone SE 1st gen) */
+      @media (max-width: 359px) {
+        .gate-shell {
+          padding-inline: 8px;
+        }
+        .gate-panel {
+          padding-inline: 10px;
+        }
+        .hero-eyebrow {
+          font-size: 0.49rem;
+          letter-spacing: 0.06em;
+        }
+        .brand-lockup {
+          gap: 8px;
+          padding: 4px 10px;
+        }
+        .countdown-grid {
+          gap: 6px;
+        }
+        .countdown-card {
+          padding: 8px 4px;
+        }
+        .countdown-value {
+          font-size: clamp(1.35rem, 6.8vw, 1.75rem);
+        }
+        .countdown-label {
+          font-size: 0.5rem;
+          letter-spacing: 0.06em;
+        }
+        .tech-strip {
+          gap: 5px;
+        }
+        .tech-strip-item {
+          padding: 5px 5px;
+          font-size: 0.48rem;
+          letter-spacing: 0.02em;
+        }
+        .gate-footer {
+          padding-inline: 10px;
+          font-size: 0.56rem;
+        }
+        .footer-links {
+          gap: 10px;
+        }
+      }
+
+      /* Compact height tier (short portrait phones <= 660px & tight vertical panes) */
+      @media (max-height: 660px) {
+        .gate-shell {
+          padding-block: 6px;
+        }
+        .gate-header {
+          margin-bottom: 6px;
+        }
+        .hero-eyebrow {
+          margin-bottom: 4px;
+        }
+        .brand-lockup {
+          padding: 5px 14px;
+        }
+        .gate-panel {
+          padding-block: 12px;
+        }
+        .holo-core {
+          width: 52px;
+          height: 52px;
+          margin-bottom: 6px;
+        }
+        .holo-medallion {
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
+        }
+        .holo-medallion svg {
+          width: 19px;
+        }
+        .lead-copy {
+          margin-top: 5px;
+          line-height: 1.32;
+        }
+        .launch-schedule-pill {
+          margin-top: 4px;
+        }
+        .countdown-grid {
+          margin-top: 9px;
+        }
+        .countdown-card {
+          padding: 8px 6px;
+        }
+        .notify-cta-row {
+          margin-top: 9px;
+        }
+        .notify-launch-btn {
+          min-height: 36px;
+          padding: 7px 20px;
+        }
+        .tech-strip {
+          margin-top: 9px;
+          padding-top: 8px;
+          gap: 6px;
+        }
+        .tech-strip-item {
+          padding: 5px 6px;
+        }
+        .status-note {
+          margin-top: 5px;
+        }
+        .gate-footer {
+          padding-block: 6px;
+        }
+      }
+
+      /* Short landscape / mobile landscape tier (<= 540px tall) */
+      @media (max-height: 540px) {
+        .gate-shell {
+          padding-block: 4px;
+        }
+        .gate-header {
+          margin-bottom: 4px;
+        }
+        .hero-eyebrow {
+          margin-bottom: 2px;
+          font-size: 0.48rem;
+        }
+        .brand-lockup {
+          padding: 3px 11px;
+          gap: 8px;
+        }
+        .brand-lockup svg {
+          width: 22px;
+        }
+        .brand-title {
+          font-size: 0.8rem;
+        }
+        .brand-sub {
+          margin-top: 2px;
+          font-size: 0.48rem;
+        }
+        .gate-panel {
+          padding: 8px clamp(12px, 2.8vw, 28px);
+          border-radius: 15px;
+        }
+        .holo-core {
+          width: 40px;
+          height: 40px;
+          margin-bottom: 4px;
+        }
+        .holo-ring-inner {
+          inset: 6px;
+        }
+        .holo-medallion {
+          width: 24px;
+          height: 24px;
+          border-radius: 7px;
+        }
+        .holo-medallion svg {
+          width: 14px;
+        }
+        h1 {
+          font-size: clamp(1.08rem, min(3.4vw, 4dvh), 1.85rem);
+        }
+        .lead-copy {
+          margin-top: 3px;
+          font-size: clamp(0.65rem, min(1.9vw, 2.2dvh), 0.84rem);
+          line-height: 1.25;
+        }
+        .launch-schedule-pill {
+          margin-top: 3px;
+          font-size: clamp(0.56rem, 1.75dvh, 0.72rem);
+        }
+        .countdown-grid {
+          margin-top: 7px;
+          gap: clamp(6px, 1.3vw, 14px);
+        }
+        .countdown-card {
+          padding: 6px 5px;
+          border-radius: 10px;
+        }
+        .countdown-value {
+          font-size: clamp(1.1rem, 4.4dvh, 1.95rem);
+        }
+        .countdown-label {
+          margin-top: 3px;
+          font-size: 0.5rem;
+        }
+        .notify-cta-row {
+          margin-top: 7px;
+        }
+        .notify-launch-btn {
+          min-height: 32px;
+          padding: 5px 18px;
+          font-size: 0.7rem;
+        }
+        .tech-strip {
+          margin-top: 6px;
+          padding-top: 6px;
+          gap: 6px;
+        }
+        .tech-strip-item {
+          padding: 4px 6px;
+          font-size: clamp(0.48rem, 1vw, 0.58rem);
+          border-radius: 8px;
+        }
+        .status-note {
+          margin-top: 4px;
+          font-size: 0.52rem;
+        }
+        .gate-footer {
+          padding: 4px 16px;
+          font-size: 0.58rem;
+        }
+        .notify-modal {
+          padding: 18px 18px;
+        }
+        .notify-modal-title {
+          font-size: 1.25rem;
+        }
+      }
+
+      /* Switch countdown, footer, and tech-strip to single row on landscape phones */
+      @media (min-width: 480px) and (max-height: 540px) {
+        .countdown-grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .tech-strip {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
         }
         .gate-footer-inner {
           flex-direction: row;
@@ -903,70 +1135,91 @@ export function renderComingSoonHtml(
         }
       }
 
-      @media (max-height: 620px) {
+      /* Ultra-short landscape (<= 415px tall: iPhone SE / Android mobile landscape) */
+      @media (max-height: 415px) {
         .gate-shell {
-          padding-block: 4px;
+          padding: 3px 12px;
         }
-        .hero-eyebrow {
+        .gate-header {
           margin-bottom: 3px;
         }
-        .brand-lockup {
-          padding: 4px 12px;
-          margin-bottom: 5px;
-        }
         .gate-panel {
-          padding-block: 10px;
+          padding: 6px 16px;
         }
         .holo-core {
-          width: 48px;
-          height: 48px;
-          margin-bottom: 4px;
-        }
-        .holo-medallion {
-          width: 30px;
-          height: 30px;
-          border-radius: 9px;
-        }
-        .holo-medallion svg {
-          width: 18px;
+          display: none;
         }
         .lead-copy {
-          margin-top: 4px;
-          line-height: 1.28;
-        }
-        .launch-schedule-pill {
-          margin-top: 3px;
+          margin-top: 2px;
+          font-size: 0.64rem;
+          line-height: 1.2;
         }
         .countdown-grid {
-          margin-top: 6px;
+          margin-top: 5px;
         }
         .countdown-card {
-          padding: 6px 4px;
+          padding: 4px;
         }
-        .progress-panel {
-          margin-top: 6px;
-          padding: 5px 12px;
+        .countdown-value {
+          font-size: clamp(1rem, 4.3dvh, 1.5rem);
         }
         .notify-cta-row {
-          margin-top: 6px;
+          margin-top: 5px;
         }
         .notify-launch-btn {
-          min-height: 34px;
-          padding: 6px 18px;
+          min-height: 29px;
+          padding: 4px 16px;
+          font-size: 0.65rem;
         }
         .tech-strip {
-          margin-top: 6px;
-          padding-top: 6px;
-          gap: 4px;
+          margin-top: 4px;
+          padding-top: 4px;
         }
         .tech-strip-item {
-          padding: 4px 5px;
+          padding: 3px 5px;
+          font-size: 0.47rem;
         }
         .status-note {
-          margin-top: 4px;
+          margin-top: 3px;
+          font-size: 0.5rem;
         }
         .gate-footer {
+          padding: 3px 14px;
+          font-size: 0.54rem;
+        }
+      }
+
+      /* Place header eyebrow and brand lockup inline on wide & ultra-short landscape */
+      @media (min-width: 520px) and (max-height: 415px) {
+        .gate-header {
+          flex-direction: row;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 3px;
+        }
+        .hero-eyebrow {
+          margin: 0;
+          text-align: left;
+        }
+      }
+
+      /* Extreme micro-height (<= 345px, e.g. 568x320 landscape with browser chrome) */
+      @media (max-height: 345px) {
+        .status-note {
+          display: none;
+        }
+        .lead-copy {
+          display: none;
+        }
+        .gate-panel {
           padding-block: 5px;
+        }
+      }
+
+      /* Ultrawide monitors (21:9, 32:9, etc.): spacious balanced max-width */
+      @media (min-aspect-ratio: 21/9) {
+        .gate-shell {
+          max-width: min(88vw, 1320px);
         }
       }
 
@@ -992,22 +1245,26 @@ export function renderComingSoonHtml(
       <div class="nx-perspective-wrap">
         <div class="nx-perspective-grid"></div>
       </div>
-      <svg class="nx-circuit-svg" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" fill="none">
+      <svg class="nx-circuit-svg" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice" fill="none">
         <g stroke="#B8955A" stroke-opacity="0.24" stroke-width="1">
-          <path d="M40 120 H220 L265 165 H410" />
-          <path d="M1160 120 H980 L935 165 H790" />
-          <path d="M80 470 H260 L300 430 H440" />
-          <path d="M1120 470 H940 L900 430 H760" />
+          <path d="M20 110 H240 L290 160 H450" />
+          <path d="M1420 110 H1200 L1150 160 H990" />
+          <path d="M60 480 H280 L325 435 H470" />
+          <path d="M1380 480 H1160 L1115 435 H970" />
+          <path d="M0 290 H130 L165 255 H255" stroke-opacity="0.16" />
+          <path d="M1440 290 H1310 L1275 255 H1185" stroke-opacity="0.16" />
         </g>
         <g fill="#D7BD8A" fill-opacity="0.48">
-          <circle cx="220" cy="120" r="2.2" />
-          <circle cx="410" cy="165" r="2.5" />
-          <circle cx="980" cy="120" r="2.2" />
-          <circle cx="790" cy="165" r="2.5" />
-          <circle cx="260" cy="470" r="2.2" />
-          <circle cx="440" cy="430" r="2.5" />
-          <circle cx="940" cy="470" r="2.2" />
-          <circle cx="760" cy="430" r="2.5" />
+          <circle cx="240" cy="110" r="2.2" />
+          <circle cx="450" cy="160" r="2.5" />
+          <circle cx="1200" cy="110" r="2.2" />
+          <circle cx="990" cy="160" r="2.5" />
+          <circle cx="280" cy="480" r="2.2" />
+          <circle cx="470" cy="435" r="2.5" />
+          <circle cx="1160" cy="480" r="2.2" />
+          <circle cx="970" cy="435" r="2.5" />
+          <circle cx="255" cy="255" r="2" fill-opacity="0.34" />
+          <circle cx="1185" cy="255" r="2" fill-opacity="0.34" />
         </g>
       </svg>
       <canvas id="nx-neural-canvas"></canvas>
@@ -1016,40 +1273,42 @@ export function renderComingSoonHtml(
     </div>
 
     <main class="gate-shell">
-      <p class="hero-eyebrow">THE NEXT GENERATION OF DIGITAL INNOVATION</p>
+      <header class="gate-header">
+        <p class="hero-eyebrow">THE NEXT GENERATION OF DIGITAL INNOVATION</p>
 
-      <div class="brand-lockup" aria-label="${escapeHtml(OFFICIAL_LAUNCH_CONFIG.projectName)}">
-        <svg viewBox="0 0 64 54" width="38" height="32" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="nx-g-bright" x1="8" y1="4" x2="54" y2="48" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#EFE0BE" />
-              <stop offset="48%" stop-color="#D7BD8A" />
-              <stop offset="100%" stop-color="#B8955A" />
-            </linearGradient>
-            <linearGradient id="nx-g-deep" x1="4" y1="20" x2="42" y2="48" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#C4A063" />
-              <stop offset="100%" stop-color="#8A6C39" />
-            </linearGradient>
-            <linearGradient id="nx-g-white" x1="32" y1="4" x2="56" y2="46" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#F5F3EF" />
-              <stop offset="100%" stop-color="#D6D0C5" />
-            </linearGradient>
-          </defs>
-          <polygon points="4,43 14.5,19 21,32.5 12.5,43" fill="url(#nx-g-deep)" />
-          <polygon points="14.5,19 24.5,38 19.5,43 15.2,33.5" fill="url(#nx-g-bright)" />
-          <polygon points="49.5,19 39.5,38 44.5,43 48.8,33.5" fill="url(#nx-g-bright)" />
-          <polygon points="60,43 49.5,19 43,32.5 51.5,43" fill="url(#nx-g-white)" fill-opacity="0.94" />
-          <polygon points="32,3 17.5,43 27.5,34.5 32,20" fill="url(#nx-g-bright)" />
-          <polygon points="32,3 32,20 37,34 46.5,43" fill="url(#nx-g-white)" />
-          <polygon points="23.5,43 32,24 40.5,43 36,43 32,33.5 28,43" fill="#080909" />
-          <polygon points="28,43 32,33.5 36,43" fill="url(#nx-g-deep)" fill-opacity="0.85" />
-          <polygon points="9,48.5 32,45.8 55,48.5 32,50.4" fill="url(#nx-g-bright)" />
-        </svg>
-        <div class="brand-wordmark">
-          <span class="brand-title">Nexora Labs</span>
-          <span class="brand-sub">Creation</span>
+        <div class="brand-lockup" aria-label="${escapeHtml(OFFICIAL_LAUNCH_CONFIG.projectName)}">
+          <svg viewBox="0 0 64 54" width="38" height="32" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="nx-g-bright" x1="8" y1="4" x2="54" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#EFE0BE" />
+                <stop offset="48%" stop-color="#D7BD8A" />
+                <stop offset="100%" stop-color="#B8955A" />
+              </linearGradient>
+              <linearGradient id="nx-g-deep" x1="4" y1="20" x2="42" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#C4A063" />
+                <stop offset="100%" stop-color="#8A6C39" />
+              </linearGradient>
+              <linearGradient id="nx-g-white" x1="32" y1="4" x2="56" y2="46" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#F5F3EF" />
+                <stop offset="100%" stop-color="#D6D0C5" />
+              </linearGradient>
+            </defs>
+            <polygon points="4,43 14.5,19 21,32.5 12.5,43" fill="url(#nx-g-deep)" />
+            <polygon points="14.5,19 24.5,38 19.5,43 15.2,33.5" fill="url(#nx-g-bright)" />
+            <polygon points="49.5,19 39.5,38 44.5,43 48.8,33.5" fill="url(#nx-g-bright)" />
+            <polygon points="60,43 49.5,19 43,32.5 51.5,43" fill="url(#nx-g-white)" fill-opacity="0.94" />
+            <polygon points="32,3 17.5,43 27.5,34.5 32,20" fill="url(#nx-g-bright)" />
+            <polygon points="32,3 32,20 37,34 46.5,43" fill="url(#nx-g-white)" />
+            <polygon points="23.5,43 32,24 40.5,43 36,43 32,33.5 28,43" fill="#080909" />
+            <polygon points="28,43 32,33.5 36,43" fill="url(#nx-g-deep)" fill-opacity="0.85" />
+            <polygon points="9,48.5 32,45.8 55,48.5 32,50.4" fill="url(#nx-g-bright)" />
+          </svg>
+          <div class="brand-wordmark">
+            <span class="brand-title">Nexora Labs</span>
+            <span class="brand-sub">Creation</span>
+          </div>
         </div>
-      </div>
+      </header>
 
       <section class="gate-panel" aria-labelledby="coming-soon-heading">
         <div class="holo-core" aria-hidden="true">
@@ -1108,24 +1367,6 @@ export function renderComingSoonHtml(
           <div class="countdown-card">
             <span id="cd-seconds" class="countdown-value">${secondsStr}</span>
             <span class="countdown-label">Seconds</span>
-          </div>
-        </div>
-
-        <div class="progress-panel">
-          <div class="progress-meta">
-            <span class="progress-label">Launch Progress</span>
-            <span id="launch-progress-percent" class="progress-percent">${escapeHtml(progress.displayPercent)} Complete</span>
-          </div>
-          <div
-            id="launch-progress-bar"
-            class="progress-track"
-            role="progressbar"
-            aria-label="Real-time countdown progress to official launch"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow="${progress.percentRounded}"
-          >
-            <div id="launch-progress-fill" class="progress-fill" style="width: ${initialPercentWidth}%"></div>
           </div>
         </div>
 
@@ -1236,7 +1477,6 @@ export function renderComingSoonHtml(
 
     <script>
       (function () {
-        var START_MS = ${safeStartMs};
         var SERVER_NOW_MS = ${safeServerNowMs};
         var TARGET_MS = ${safeTargetMs};
         var STATUS_URL = ${JSON.stringify(launchStatusUrl)};
@@ -1249,9 +1489,6 @@ export function renderComingSoonHtml(
         var elSeconds = document.getElementById('cd-seconds');
         var elHeading = document.getElementById('coming-soon-heading');
         var elNote = document.getElementById('launch-sync-note');
-        var elProgressPercent = document.getElementById('launch-progress-percent');
-        var elProgressFill = document.getElementById('launch-progress-fill');
-        var elProgressBar = document.getElementById('launch-progress-bar');
 
         function pad(n) {
           return String(Math.max(0, Math.floor(n))).padStart(2, '0');
@@ -1265,22 +1502,11 @@ export function renderComingSoonHtml(
           el.classList.add('is-rolling');
         }
 
-        function updateProgressBar(nowMs) {
-          var total = Math.max(1, TARGET_MS - START_MS);
-          var elapsed = Math.min(total, Math.max(0, nowMs - START_MS));
-          var pct = Math.min(100, Math.max(0, (elapsed / total) * 100));
-          var display = pct >= 100 ? '100%' : pct.toFixed(1) + '%';
-          if (elProgressPercent) elProgressPercent.textContent = display + ' Complete';
-          if (elProgressFill) elProgressFill.style.width = Math.max(1.5, pct).toFixed(2) + '%';
-          if (elProgressBar) elProgressBar.setAttribute('aria-valuenow', String(Math.round(pct)));
-        }
-
         function setZeros() {
           setDigitValue(elDays, '00');
           setDigitValue(elHours, '00');
           setDigitValue(elMinutes, '00');
           setDigitValue(elSeconds, '00');
-          updateProgressBar(TARGET_MS);
         }
 
         function confirmAndEnterLiveSite() {
@@ -1332,7 +1558,6 @@ export function renderComingSoonHtml(
           setDigitValue(elHours, pad(hours));
           setDigitValue(elMinutes, pad(minutes));
           setDigitValue(elSeconds, pad(seconds));
-          updateProgressBar(estimatedServerNow);
         }
 
         var timerId = window.setInterval(tick, 1000);
@@ -1368,13 +1593,14 @@ export function renderComingSoonHtml(
           var reducedMotionQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
           var isReduced = reducedMotionQuery ? reducedMotionQuery.matches : false;
           var isMobile = window.innerWidth < 640;
+          var isWideDesktop = window.innerWidth >= 1200;
           var isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
           var width = window.innerWidth || 1200;
           var height = window.innerHeight || 720;
           var dpr = Math.min(window.devicePixelRatio || 1, 2);
-          var count = isMobile ? 20 : 38;
-          var maxDist = isMobile ? 115 : 155;
+          var count = isMobile ? 20 : isWideDesktop ? 52 : 38;
+          var maxDist = isMobile ? 115 : isWideDesktop ? 175 : 155;
           var nodes = [];
           for (var i = 0; i < count; i++) {
             var angle = (i * 137.508 * Math.PI) / 180;

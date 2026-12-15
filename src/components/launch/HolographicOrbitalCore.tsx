@@ -16,7 +16,7 @@ export function HolographicOrbitalCore({
   className = '',
 }: HolographicOrbitalCoreProps) {
   const sizeClass = viewportFit
-    ? 'h-[clamp(56px,9.5dvh,96px)] w-[clamp(56px,9.5dvh,96px)]'
+    ? 'h-[clamp(64px,10.8dvh,112px)] w-[clamp(64px,10.8dvh,112px)]'
     : compact
       ? 'h-32 w-32 sm:h-36 sm:w-36'
       : 'h-36 w-36 sm:h-44 sm:w-44';
@@ -24,7 +24,7 @@ export function HolographicOrbitalCore({
   return (
     <div
       aria-hidden="true"
-      className={`relative mx-auto flex items-center justify-center ${sizeClass} ${className}`}
+      className={`relative mx-auto flex items-center justify-center ${viewportFit ? 'nx-cs-orbital' : ''} ${sizeClass} ${className}`}
       style={{perspective: '760px'}}
     >
       {/* Ambient radial gold core halo */}
@@ -102,9 +102,9 @@ export function HolographicOrbitalCore({
 
       {/* Central Nexora emblem inside dark glass medallion */}
       <div
-        className={`relative z-10 flex items-center justify-center rounded-2xl border border-gold/45 bg-obsidian/92 shadow-[inset_0_1px_0_rgba(215,189,138,0.2),0_0_20px_rgba(184,149,90,0.2)] ${
+        className={`relative z-10 flex items-center justify-center rounded-2xl border border-gold/50 bg-obsidian/94 shadow-[inset_0_1px_0_rgba(215,189,138,0.24),0_0_22px_rgba(184,149,90,0.24)] ${
           viewportFit
-            ? 'h-[clamp(34px,5.2dvh,52px)] w-[clamp(34px,5.2dvh,52px)] rounded-xl'
+            ? 'nx-cs-medallion h-[clamp(38px,6.2dvh,64px)] w-[clamp(38px,6.2dvh,64px)] rounded-[15px]'
             : 'h-16 w-16 sm:h-20 sm:w-20'
         }`}
       >
@@ -112,7 +112,7 @@ export function HolographicOrbitalCore({
           tone="primary"
           className={
             viewportFit
-              ? 'h-[clamp(19px,3dvh,29px)] w-auto'
+              ? 'nx-cs-medallion-symbol h-[clamp(22px,3.6dvh,36px)] w-auto'
               : compact
                 ? 'h-9 w-auto sm:h-10'
                 : 'h-10 w-auto sm:h-11'
