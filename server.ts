@@ -450,6 +450,7 @@ async function startServer(): Promise<void> {
     | null = null;
 
   app.get('/api/health', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const shouldVerify = req.query.verify === 'true';
     if (!shouldVerify) {
       res.json({
@@ -467,46 +468,53 @@ async function startServer(): Promise<void> {
     }
 
     const result = await verifySmtpConnection();
-    res.status(result.ok ? 200 : 503).json({
-      ok: result.ok,
-      emailConfigured: result.configured,
-      transport: result.host,
-      port: result.port,
-      secure: result.secure,
-      smtpUser: result.user,
-      recipientEmail: result.recipientEmail,
-      has16CharAppPassword: Boolean(result.has16CharAppPassword),
-      smtpVerified: result.ok,
-      checkedAt: new Date().toISOString(),
-      ...(result.errorCode ? {errorCode: result.errorCode} : {}),
-      ...(result.responseCode ? {responseCode: result.responseCode} : {}),
-      ...(result.safeMessage ? {diagnosis: result.safeMessage} : {}),
-    });
-  });
-
-  app.get('/api/smtp/verify', async (_req, res) => {
-    const result = await verifySmtpConnection();
     const checkedAt = new Date().toISOString();
     lastStartupVerify = {...result, checkedAt};
-
     res.status(result.ok ? 200 : 503).json({
       ok: result.ok,
       emailConfigured: result.configured,
       smtpVerified: result.ok,
-      host: result.host,
-      port: result.port,
-      secure: result.secure,
-      smtpUser: result.user,
-      recipientEmail: result.recipientEmail,
-      has16CharAppPassword: Boolean(result.has16CharAppPassword),
       checkedAt,
       ...(result.errorCode ? {errorCode: result.errorCode} : {}),
       ...(result.responseCode ? {responseCode: result.responseCode} : {}),
-      message: result.ok
-        ? 'Gmail SMTP connection and authentication verified.'
-        : result.safeMessage || 'Gmail SMTP verification failed.',
     });
   });
+
+  app.get(
+    '/api/smtp/verify',
+    requireAuth,
+    requireAdmin,
+    async (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const result = await verifySmtpConnection();
+      const checkedAt = new Date().toISOString();
+      lastStartupVerify = {...result, checkedAt};
+
+      res.status(result.ok ? 200 : 503).json({
+        ok: result.ok,
+        emailConfigured: result.configured,
+        smtpVerified: result.ok,
+        host: result.host,
+        port: result.port,
+        secure: result.secure,
+        requireTLS: Boolean(result.requireTLS),
+        smtpUser: result.user,
+        recipientEmail: result.recipientEmail,
+        userSource: result.userSource || 'default',
+        passwordSource: result.passwordSource || 'unset',
+        passwordLength: result.passwordLength ?? 0,
+        has16CharAppPassword: Boolean(result.has16CharAppPassword),
+        looksLikeGoogleAppPassword: Boolean(result.looksLikeGoogleAppPassword),
+        checkedAt,
+        ...(result.errorCode ? {errorCode: result.errorCode} : {}),
+        ...(result.responseCode ? {responseCode: result.responseCode} : {}),
+        ...(result.command ? {command: result.command} : {}),
+        message: result.ok
+          ? 'Gmail SMTP connection and authentication verified.'
+          : result.safeMessage || 'Gmail SMTP verification failed.',
+      });
+    }
+  );
 
   app.post('/api/enquiries', handleEnquiryPost);
   app.use('/api/admin/auth', createAdminAuthRouter());

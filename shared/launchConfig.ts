@@ -10,6 +10,8 @@ export interface LaunchConfig {
   readonly utcOffset: string;
   readonly launchType: string;
   readonly targetTimestampDisplay: string;
+  readonly countdownStartIso: string;
+  readonly countdownStartMs: number;
   readonly targetIsoUtc: string;
   readonly targetIso: string;
   readonly targetTimestampMs: number;
@@ -24,6 +26,16 @@ export interface LaunchCountdownSnapshot {
   readonly seconds: number;
 }
 
+export interface LaunchProgressSnapshot {
+  readonly startIsoUtc: string;
+  readonly startTimestampMs: number;
+  readonly totalWindowMs: number;
+  readonly elapsedMs: number;
+  readonly percentExact: number;
+  readonly percentRounded: number;
+  readonly displayPercent: string;
+}
+
 export interface LaunchGateState {
   readonly isLive: boolean;
   readonly projectName: string;
@@ -31,17 +43,23 @@ export interface LaunchGateState {
   readonly launchTimeDisplay: string;
   readonly timezone: string;
   readonly launchTimestampUtc: string;
+  readonly countdownStartIso: string;
+  readonly countdownStartMs: number;
   readonly targetTimestampMs: number;
   readonly serverNowMs: number;
   readonly serverNowIso: string;
   readonly remainingMs: number;
   readonly countdown: LaunchCountdownSnapshot;
+  readonly progress: LaunchProgressSnapshot;
 }
 
 /**
- * Canonical launch timestamp: 06 January 2027 at 08:00 AM IST (Asia/Kolkata, UTC+05:30).
- * Equivalent UTC timestamp: 2027-01-06T02:30:00Z.
+ * Canonical launch window & target timestamp:
+ * Window start: 01 December 2026 00:00:00Z
+ * Target launch: 06 January 2027 at 08:00 AM IST (Asia/Kolkata, UTC+05:30) = 2027-01-06T02:30:00Z.
  */
+const LAUNCH_COUNTDOWN_START_UTC_ISO = '2026-12-01T00:00:00Z';
+const LAUNCH_COUNTDOWN_START_MS = Date.parse(LAUNCH_COUNTDOWN_START_UTC_ISO);
 const LAUNCH_TARGET_UTC_ISO = '2027-01-06T02:30:00Z';
 const LAUNCH_TARGET_IST_ISO = '2027-01-06T08:00:00+05:30';
 const LAUNCH_TARGET_MS = Date.parse(LAUNCH_TARGET_UTC_ISO);
@@ -58,6 +76,8 @@ export const OFFICIAL_LAUNCH_CONFIG: LaunchConfig = {
   utcOffset: '+05:30',
   launchType: 'Official Live Launch',
   targetTimestampDisplay: '2027-01-06 08:00:00 Asia/Kolkata',
+  countdownStartIso: LAUNCH_COUNTDOWN_START_UTC_ISO,
+  countdownStartMs: LAUNCH_COUNTDOWN_START_MS,
   targetIsoUtc: LAUNCH_TARGET_UTC_ISO,
   targetIso: LAUNCH_TARGET_IST_ISO,
   targetTimestampMs: LAUNCH_TARGET_MS,
@@ -100,6 +120,42 @@ export function calculateLaunchCountdown(
   };
 }
 
+export function calculateLaunchProgress(
+  nowMs: number = Date.now(),
+  startMs: number = OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
+  targetMs: number = OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
+): LaunchProgressSnapshot {
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const safeTargetMs = Number.isFinite(targetMs) ? targetMs : LAUNCH_TARGET_MS;
+  const safeStartMs =
+    Number.isFinite(startMs) && startMs < safeTargetMs
+      ? startMs
+      : LAUNCH_COUNTDOWN_START_MS;
+
+  const totalWindowMs = Math.max(1, safeTargetMs - safeStartMs);
+  const rawElapsed = safeNowMs - safeStartMs;
+  const elapsedMs = Math.min(totalWindowMs, Math.max(0, rawElapsed));
+  const percentExact = Math.min(
+    100,
+    Math.max(0, (elapsedMs / totalWindowMs) * 100)
+  );
+  const percentRounded = Math.round(percentExact);
+  const displayPercent =
+    percentExact >= 100
+      ? '100%'
+      : `${percentExact.toFixed(1)}%`;
+
+  return {
+    startIsoUtc: new Date(safeStartMs).toISOString(),
+    startTimestampMs: safeStartMs,
+    totalWindowMs,
+    elapsedMs,
+    percentExact,
+    percentRounded,
+    displayPercent,
+  };
+}
+
 export function evaluateLaunchGateState(
   nowMs: number = Date.now(),
   targetMs: number = OFFICIAL_LAUNCH_CONFIG.targetTimestampMs
@@ -107,6 +163,11 @@ export function evaluateLaunchGateState(
   const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
   const safeTargetMs = Number.isFinite(targetMs) ? targetMs : LAUNCH_TARGET_MS;
   const countdown = calculateLaunchCountdown(safeNowMs, safeTargetMs);
+  const progress = calculateLaunchProgress(
+    safeNowMs,
+    OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
+    safeTargetMs
+  );
 
   return {
     isLive: countdown.isLive,
@@ -115,11 +176,14 @@ export function evaluateLaunchGateState(
     launchTimeDisplay: `${OFFICIAL_LAUNCH_CONFIG.launchTimeDisplay} ${OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation}`,
     timezone: OFFICIAL_LAUNCH_CONFIG.ianaTimezone,
     launchTimestampUtc: OFFICIAL_LAUNCH_CONFIG.targetIsoUtc,
+    countdownStartIso: OFFICIAL_LAUNCH_CONFIG.countdownStartIso,
+    countdownStartMs: OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
     targetTimestampMs: safeTargetMs,
     serverNowMs: safeNowMs,
     serverNowIso: new Date(safeNowMs).toISOString(),
     remainingMs: countdown.totalRemainingMs,
     countdown,
+    progress,
   };
 }
 
@@ -208,6 +272,7 @@ export function isAllowedApiDuringPreLaunch(rawPath: string): boolean {
   return (
     pathname === '/api/launch-status' ||
     pathname === '/api/launch-notifications/subscribe' ||
+    pathname === '/api/launch-notifications/unsubscribe' ||
     pathname === '/api/launch-notifications/cron' ||
     pathname === '/api/health' ||
     pathname === '/api/smtp/verify' ||

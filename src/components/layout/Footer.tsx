@@ -1,6 +1,10 @@
-import {ArrowUpRight} from 'lucide-react';
+import {ArrowUpRight, MessageCircle} from 'lucide-react';
 import {OFFICIAL_LAUNCH_CONFIG} from '../../config/launchConfig';
-import {BRAND_INFO, SERVICES} from '../../data/studioContent';
+import {
+  BRAND_INFO,
+  OWNER_CONTACT_CONFIG,
+  SERVICES,
+} from '../../data/studioContent';
 import type {NavigationOptions, PageRoute} from '../../types/studio';
 import {BrandLogo} from '../common/BrandLogo';
 
@@ -136,7 +140,7 @@ export function Footer({onNavigate}: FooterProps) {
               ))}
             </ul>
 
-            <div className="mt-6 border-t border-border-grey pt-5">
+            <div className="mt-6 space-y-3 border-t border-border-grey pt-5">
               <button
                 type="button"
                 onClick={() => onNavigate('contact')}
@@ -145,6 +149,25 @@ export function Footer({onNavigate}: FooterProps) {
                 <span>Open Contact &amp; Direct Channels</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
+
+              <div>
+                <a
+                  href={
+                    OWNER_CONTACT_CONFIG.whatsappChannelUrl ??
+                    'https://whatsapp.com/channel/0029Vb9XH5M35fLpgGlcsw1V'
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-soft-grey transition-colors duration-150 hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                >
+                  <MessageCircle
+                    className="h-4 w-4 text-gold"
+                    aria-hidden="true"
+                  />
+                  <span>WhatsApp Channel</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </div>
         </div>

@@ -34,9 +34,31 @@ export interface SmtpVerifyResult {
   host: string;
   port: number;
   secure: boolean;
+  requireTLS?: boolean;
   user: string;
   recipientEmail: string;
+  userSource?: 'env' | 'default';
+  passwordSource?: 'env' | 'unset';
+  passwordLength?: number;
   has16CharAppPassword?: boolean;
+  looksLikeGoogleAppPassword?: boolean;
+  errorCode?: string;
+  responseCode?: number;
+  command?: string;
+  safeMessage?: string;
+}
+
+export interface SmtpTestEmailResult {
+  ok: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  recipientEmail: string;
+  sentAt: string;
+  messageId?: string;
+  accepted?: string[];
+  rejected?: string[];
   errorCode?: string;
   responseCode?: number;
   command?: string;
@@ -80,6 +102,32 @@ function stripWrappingQuotes(value: string | undefined): string {
   return trimmed;
 }
 
+/**
+ * Safely trims leading/trailing whitespace from SMTP_PASSWORD without altering characters.
+ * Collapses group spaces ONLY when the trimmed secret strictly matches Google's 4x4 App Password display format.
+ */
+function sanitizePasswordPreservingValue(
+  rawValue: string | undefined,
+  host: string
+): string {
+  if (typeof rawValue !== 'string') return '';
+  const trimmed = rawValue.trim();
+  if (!trimmed) return '';
+
+  if (
+    host.toLowerCase() === 'smtp.gmail.com' &&
+    /^[a-z]{4}(?:[\s\u200B-\u200D\uFEFF]+[a-z]{4}){3}$/i.test(trimmed)
+  ) {
+    return trimmed.replace(/[\s\u200B-\u200D\uFEFF]+/g, '');
+  }
+
+  return trimmed;
+}
+
+function isGoogleAppPasswordShape(password: string): boolean {
+  return /^[a-z]{16}$/i.test(password);
+}
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -93,6 +141,11 @@ export function getSmtpConfig(): {
   config?: SmtpConfig;
   missingReason?: string;
   errorCode?: string;
+  userSource: 'env' | 'default';
+  passwordSource: 'env' | 'unset';
+  passwordLength: number;
+  has16CharAppPassword: boolean;
+  looksLikeGoogleAppPassword: boolean;
 } {
   const host = stripWrappingQuotes(process.env.SMTP_HOST) || DEFAULT_SMTP_HOST;
   const rawPort = stripWrappingQuotes(process.env.SMTP_PORT);
@@ -108,18 +161,27 @@ export function getSmtpConfig(): {
   let requireTLS = false;
   if (port === 465) {
     secure = true;
+    requireTLS = false;
   } else if (port === 587) {
     secure = false;
     requireTLS = true;
   }
 
-  const user = (stripWrappingQuotes(process.env.SMTP_USER) || DEFAULT_SMTP_USER).trim();
-  const rawPassword = stripWrappingQuotes(process.env.SMTP_PASSWORD);
-  // Google displays 16-char App Passwords in 4-char space-separated groups; normalize spaces/zero-width chars for Gmail SMTP.
-  const password =
-    host.toLowerCase() === 'smtp.gmail.com'
-      ? rawPassword.replace(/[\s\u200B-\u200D\uFEFF]+/g, '')
-      : rawPassword;
+  const envUser = stripWrappingQuotes(process.env.SMTP_USER);
+  const userSource: 'env' | 'default' = envUser ? 'env' : 'default';
+  const user = (envUser || DEFAULT_SMTP_USER).trim();
+
+  const password = sanitizePasswordPreservingValue(
+    process.env.SMTP_PASSWORD,
+    host
+  );
+  const passwordSource: 'env' | 'unset' = password ? 'env' : 'unset';
+  const passwordLength = password.length;
+  const has16CharAppPassword =
+    passwordLength === 16 && /^[a-z0-9]{16}$/i.test(password);
+  const looksLikeGoogleAppPassword =
+    host.toLowerCase() !== 'smtp.gmail.com' ||
+    isGoogleAppPasswordShape(password);
 
   const recipientEmail =
     stripWrappingQuotes(process.env.ENQUIRY_RECIPIENT_EMAIL) ||
@@ -134,6 +196,11 @@ export function getSmtpConfig(): {
       errorCode: 'INVALID_SMTP_EMAIL',
       missingReason:
         'SMTP_USER and ENQUIRY_RECIPIENT_EMAIL must be configured as valid email addresses.',
+      userSource,
+      passwordSource,
+      passwordLength,
+      has16CharAppPassword,
+      looksLikeGoogleAppPassword,
     };
   }
 
@@ -141,7 +208,12 @@ export function getSmtpConfig(): {
     return {
       errorCode: 'MISSING_SMTP_PASSWORD',
       missingReason:
-        'Email delivery is not configured on the server yet (missing SMTP_PASSWORD). Please configure a Gmail App Password in server environment secrets or contact us directly via phone (6380866798), WhatsApp, or Devanathdevanath36@gmail.com.',
+        'Email delivery is not configured on the server yet (missing SMTP_PASSWORD). Please configure a 16-character Google App Password in server environment secrets.',
+      userSource,
+      passwordSource,
+      passwordLength: 0,
+      has16CharAppPassword: false,
+      looksLikeGoogleAppPassword: false,
     };
   }
 
@@ -150,6 +222,11 @@ export function getSmtpConfig(): {
       errorCode: 'PLACEHOLDER_SMTP_PASSWORD',
       missingReason:
         'SMTP_PASSWORD is still set to a placeholder value. Please replace it with your 16-character Google App Password in server environment secrets.',
+      userSource,
+      passwordSource,
+      passwordLength,
+      has16CharAppPassword: false,
+      looksLikeGoogleAppPassword: false,
     };
   }
 
@@ -163,6 +240,11 @@ export function getSmtpConfig(): {
       password,
       recipientEmail,
     },
+    userSource,
+    passwordSource,
+    passwordLength,
+    has16CharAppPassword,
+    looksLikeGoogleAppPassword,
   };
 }
 
@@ -181,13 +263,21 @@ function createSmtpTransporter(config: SmtpConfig) {
       user: config.user,
       pass: config.password,
     },
+    tls: {
+      minVersion: 'TLSv1.2',
+    },
+    logger: false,
+    debug: false,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
   });
 }
 
-export function classifySmtpError(err: unknown): SmtpErrorDetails {
+export function classifySmtpError(
+  err: unknown,
+  redactedSecret?: string
+): SmtpErrorDetails {
   const errorObj = err as Error & {
     code?: string;
     responseCode?: number;
@@ -199,7 +289,11 @@ export function classifySmtpError(err: unknown): SmtpErrorDetails {
   const code = errorObj.code || 'SMTP_ERROR';
   const responseCode = errorObj.responseCode;
   const command = errorObj.command;
-  const rawMessage = errorObj.response || errorObj.message || 'Unknown SMTP error';
+  let rawMessage = errorObj.response || errorObj.message || 'Unknown SMTP error';
+
+  if (redactedSecret && redactedSecret.length >= 4) {
+    rawMessage = rawMessage.split(redactedSecret).join('[REDACTED]');
+  }
 
   // Redact anything resembling a base64 auth token or credential string
   const safeSummary = rawMessage
@@ -225,7 +319,7 @@ export function classifySmtpError(err: unknown): SmtpErrorDetails {
       safeSummary,
       statusCode: 502,
       userMessage:
-        'Gmail SMTP authentication failed (535). Please ensure 2-Step Verification is enabled on devanathdevanath36@gmail.com and that SMTP_PASSWORD in AI Studio Secrets (not .env.example) is set to your active 16-character Google App Password.',
+        'Gmail SMTP authentication failed (535). Please ensure 2-Step Verification is enabled on the Google account and that SMTP_PASSWORD in server environment secrets is an active 16-character Google App Password (not a regular Gmail account password).',
     };
   }
 
@@ -254,12 +348,22 @@ export function classifySmtpError(err: unknown): SmtpErrorDetails {
     safeSummary,
     statusCode: 502,
     userMessage:
-      'We could not deliver your enquiry email right now due to an SMTP server rejection. Please verify the Gmail SMTP configuration or reach out directly via phone, WhatsApp, or email.',
+      'Email delivery failed due to an SMTP server rejection. Please verify Gmail SMTP configuration and try again.',
   };
 }
 
 export async function verifySmtpConnection(): Promise<SmtpVerifyResult> {
-  const {config, missingReason, errorCode} = getSmtpConfig();
+  const {
+    config,
+    missingReason,
+    errorCode,
+    userSource,
+    passwordSource,
+    passwordLength,
+    has16CharAppPassword,
+    looksLikeGoogleAppPassword,
+  } = getSmtpConfig();
+
   if (!config) {
     return {
       ok: false,
@@ -267,17 +371,21 @@ export async function verifySmtpConnection(): Promise<SmtpVerifyResult> {
       host: stripWrappingQuotes(process.env.SMTP_HOST) || DEFAULT_SMTP_HOST,
       port: Number(stripWrappingQuotes(process.env.SMTP_PORT) || DEFAULT_SMTP_PORT),
       secure: true,
+      requireTLS: false,
       user: stripWrappingQuotes(process.env.SMTP_USER) || DEFAULT_SMTP_USER,
       recipientEmail:
         stripWrappingQuotes(process.env.ENQUIRY_RECIPIENT_EMAIL) ||
         DEFAULT_RECIPIENT_EMAIL,
-      has16CharAppPassword: false,
+      userSource,
+      passwordSource,
+      passwordLength,
+      has16CharAppPassword,
+      looksLikeGoogleAppPassword,
       errorCode: errorCode || 'MISSING_SMTP_PASSWORD',
       safeMessage: missingReason,
     };
   }
 
-  const has16CharAppPassword = config.password.length === 16;
   const transporter = createSmtpTransporter(config);
   try {
     await transporter.verify();
@@ -287,21 +395,148 @@ export async function verifySmtpConnection(): Promise<SmtpVerifyResult> {
       host: config.host,
       port: config.port,
       secure: config.secure,
+      requireTLS: config.requireTLS,
       user: config.user,
       recipientEmail: config.recipientEmail,
+      userSource,
+      passwordSource,
+      passwordLength,
       has16CharAppPassword,
+      looksLikeGoogleAppPassword,
     };
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {
       ok: false,
       configured: true,
       host: config.host,
       port: config.port,
       secure: config.secure,
+      requireTLS: config.requireTLS,
       user: config.user,
       recipientEmail: config.recipientEmail,
+      userSource,
+      passwordSource,
+      passwordLength,
       has16CharAppPassword,
+      looksLikeGoogleAppPassword,
+      errorCode: details.code,
+      responseCode: details.responseCode,
+      command: details.command,
+      safeMessage: details.userMessage,
+    };
+  } finally {
+    transporter.close();
+  }
+}
+
+export async function sendSmtpTestEmail(params: {
+  recipientEmail?: string;
+  requestedByAdmin?: string;
+}): Promise<SmtpTestEmailResult> {
+  const {config, missingReason, errorCode} = getSmtpConfig();
+  const sentAt = new Date().toISOString();
+
+  if (!config) {
+    return {
+      ok: false,
+      host: stripWrappingQuotes(process.env.SMTP_HOST) || DEFAULT_SMTP_HOST,
+      port: Number(stripWrappingQuotes(process.env.SMTP_PORT) || DEFAULT_SMTP_PORT),
+      secure: true,
+      user: stripWrappingQuotes(process.env.SMTP_USER) || DEFAULT_SMTP_USER,
+      recipientEmail:
+        params.recipientEmail?.trim() ||
+        stripWrappingQuotes(process.env.ENQUIRY_RECIPIENT_EMAIL) ||
+        DEFAULT_RECIPIENT_EMAIL,
+      sentAt,
+      errorCode: errorCode || 'MISSING_SMTP_PASSWORD',
+      safeMessage: missingReason,
+    };
+  }
+
+  const targetEmail = (params.recipientEmail || config.recipientEmail).trim();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(targetEmail) || /[\r\n]/.test(targetEmail)) {
+    return {
+      ok: false,
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      user: config.user,
+      recipientEmail: targetEmail,
+      sentAt,
+      errorCode: 'INVALID_RECIPIENT_EMAIL',
+      safeMessage: 'Recipient email address is invalid.',
+    };
+  }
+
+  const transporter = createSmtpTransporter(config);
+  try {
+    await transporter.verify();
+    const info = await transporter.sendMail({
+      from: `"Nexora Labs Creation" <${config.user}>`,
+      to: targetEmail,
+      replyTo: config.recipientEmail,
+      subject: 'SMTP Verification Test – Nexora Labs Creation',
+      html: `
+        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 560px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
+          <div style="background-color: #121313; padding: 22px 26px; border-bottom: 1px solid #B8955A;">
+            <p style="margin: 0; font-size: 11px; color: #D7BD8A; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;">Nexora Labs Creation · System Diagnostics</p>
+            <h1 style="margin: 8px 0 0; font-size: 20px; color: #F5F3EF;">Gmail SMTP Delivery Verified</h1>
+          </div>
+          <div style="background-color: #121313; padding: 24px 26px; font-size: 14px; line-height: 1.6; color: #AAA9A3;">
+            <p style="margin: 0 0 12px; color: #F5F3EF;">
+              This diagnostic test confirms encrypted SMTP authentication and outbound mail delivery are functioning properly.
+            </p>
+            <p style="margin: 0;">Host: <strong style="color: #D7BD8A;">${escapeHtml(config.host)}:${config.port}</strong></p>
+            <p style="margin: 4px 0 0;">Sender: <strong style="color: #F5F3EF;">${escapeHtml(config.user)}</strong></p>
+            <p style="margin: 4px 0 0;">Timestamp (UTC): <strong style="color: #F5F3EF;">${escapeHtml(sentAt)}</strong></p>
+            ${
+              params.requestedByAdmin
+                ? `<p style="margin: 4px 0 0;">Triggered by: <strong style="color: #F5F3EF;">${escapeHtml(params.requestedByAdmin)}</strong></p>`
+                : ''
+            }
+          </div>
+        </div>
+      `.trim(),
+      text: [
+        'Nexora Labs Creation · Gmail SMTP Delivery Verified',
+        '',
+        `Host: ${config.host}:${config.port} (secure=${String(config.secure)})`,
+        `Sender: ${config.user}`,
+        `Timestamp (UTC): ${sentAt}`,
+        params.requestedByAdmin ? `Triggered by: ${params.requestedByAdmin}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    });
+
+    return {
+      ok: Boolean(info.messageId),
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      user: config.user,
+      recipientEmail: targetEmail,
+      sentAt,
+      messageId: info.messageId,
+      accepted: Array.isArray(info.accepted)
+        ? info.accepted.map((a) => String(a))
+        : [],
+      rejected: Array.isArray(info.rejected)
+        ? info.rejected.map((r) => String(r))
+        : [],
+    };
+  } catch (err) {
+    const details = classifySmtpError(err, config.password);
+    return {
+      ok: false,
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      user: config.user,
+      recipientEmail: targetEmail,
+      sentAt,
       errorCode: details.code,
       responseCode: details.responseCode,
       command: details.command,
@@ -535,7 +770,7 @@ export async function sendEnquiryEmail(
           clientAcknowledgementMessageId = ackInfo.messageId;
         }
       } catch (ackErr) {
-        const ackDetails = classifySmtpError(ackErr);
+        const ackDetails = classifySmtpError(ackErr, config.password);
         console.log(
           `[enquiry-smtp] client acknowledgement skipped (ref=${referenceId}, code=${ackDetails.code})`
         );
@@ -646,7 +881,7 @@ export async function sendQuotationEmail(params: {
     });
     return {sent: Boolean(info.messageId), messageId: info.messageId};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();
@@ -720,7 +955,7 @@ export async function sendClientInviteEmail(params: {
     });
     return {sent: Boolean(info.messageId)};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();
@@ -781,7 +1016,7 @@ export async function sendClientPasswordResetEmail(params: {
     });
     return {sent: Boolean(info.messageId)};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();
@@ -839,7 +1074,7 @@ export async function sendProjectNotificationEmail(params: {
     });
     return {sent: Boolean(info.messageId)};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();
@@ -905,7 +1140,7 @@ export async function sendAdminPasswordRecoveryEmail(params: {
     });
     return {sent: Boolean(info.messageId)};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();
@@ -915,12 +1150,16 @@ export async function sendAdminPasswordRecoveryEmail(params: {
 export async function sendLaunchLiveNotificationEmail(params: {
   recipientEmail: string;
   websiteUrl?: string;
+  unsubscribeUrl?: string;
 }): Promise<{sent: boolean; messageId?: string; reason?: string}> {
   const {config, missingReason} = getSmtpConfig();
   if (!config) {
     return {sent: false, reason: missingReason || 'SMTP not configured.'};
   }
   const safeUrl = params.websiteUrl ? validateHttpUrl(params.websiteUrl) : null;
+  const safeUnsubscribeUrl = params.unsubscribeUrl
+    ? validateHttpUrl(params.unsubscribeUrl)
+    : null;
 
   const transporter = createSmtpTransporter(config);
   try {
@@ -929,48 +1168,62 @@ export async function sendLaunchLiveNotificationEmail(params: {
       from: `"Nexora Labs Creation" <${config.user}>`,
       to: params.recipientEmail,
       replyTo: config.recipientEmail,
-      subject: 'We Are Live! – Nexora Labs Creation Official Launch',
+      subject: 'Nexora Labs Creation is Officially LIVE!',
       html: `
-        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
-          <div style="background-color: #121313; padding: 26px 28px; border-bottom: 1px solid #B8955A;">
-            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Nexora Labs Creation · Official Live Launch</p>
-            <h1 style="margin: 10px 0 0; font-size: 22px; color: #F5F3EF;">We're Officially Live!</h1>
+        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 14px; overflow: hidden; background-color: #080909;">
+          <div style="background-color: #121313; padding: 28px 28px 24px; border-bottom: 1px solid #B8955A;">
+            <p style="margin: 0; font-size: 11px; color: #D7BD8A; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;">Nexora Labs Creation · Official Live Launch</p>
+            <h1 style="margin: 10px 0 0; font-size: 22px; line-height: 1.25; color: #F5F3EF;">Nexora Labs Creation is Officially LIVE!</h1>
           </div>
-          <div style="background-color: #121313; padding: 26px 28px; font-size: 14px; line-height: 1.65;">
+          <div style="background-color: #121313; padding: 28px; font-size: 15px; line-height: 1.7; color: #F5F3EF;">
+            <p style="margin: 0 0 14px;">Hello!</p>
+            <p style="margin: 0 0 14px; font-weight: 600; color: #D7BD8A;">The wait is over!</p>
             <p style="margin: 0 0 14px; color: #F5F3EF;">
-              Thank you for subscribing to our launch announcement.
+              Nexora Labs Creation is officially live. Thank you for joining us before launch.
             </p>
-            <p style="margin: 0 0 18px; color: #AAA9A3;">
-              <strong style="color: #D7BD8A;">Nexora Labs Creation</strong> is now officially live as scheduled on
-              <strong style="color: #F5F3EF;">06 January 2027 at 08:00 AM IST</strong>. You can now explore our services, pricing estimates, portfolio showcases, and project enquiry platform.
+            <p style="margin: 0 0 14px; color: #AAA9A3;">
+              Visit our website and explore what's new.
+            </p>
+            <p style="margin: 0 0 22px; font-weight: 600; color: #F5F3EF;">
+              Welcome to Nexora Labs Creation!
             </p>
             ${
               safeUrl
-                ? `<p style="margin: 22px 0;"><a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700;">Visit Nexora Labs Creation</a></p>`
+                ? `<p style="margin: 24px 0;"><a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700;">Visit Nexora Labs Creation</a></p>`
                 : ''
             }
-            <p style="margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #333330; font-size: 12px; color: #AAA9A3;">
-              You received this one-time message because you registered your email for the Nexora Labs Creation launch notification.
-            </p>
+            <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #333330; font-size: 12px; line-height: 1.55; color: #AAA9A3;">
+              <p style="margin: 0 0 8px;">
+                You received this one-time message because you subscribed for Nexora Labs Creation launch updates.
+              </p>
+              ${
+                safeUnsubscribeUrl
+                  ? `<p style="margin: 0;">Don't want future launch emails? <a href="${escapeHtml(safeUnsubscribeUrl)}" style="color: #D7BD8A; text-decoration: underline;">Unsubscribe here</a>.</p>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
       `.trim(),
       text: [
-        'Nexora Labs Creation · Official Live Launch',
+        'Hello!',
         '',
-        "We're Officially Live!",
+        'The wait is over!',
         '',
-        'Nexora Labs Creation officially launched on 06 January 2027 at 08:00 AM IST.',
-        safeUrl ? `Visit website: ${safeUrl}` : '',
+        'Nexora Labs Creation is officially live. Thank you for joining us before launch.',
         '',
-        'You received this one-time email because you registered for the Nexora Labs Creation launch notification.',
+        "Visit our website and explore what's new.",
+        '',
+        'Welcome to Nexora Labs Creation!',
+        safeUrl ? `\nVisit our website: ${safeUrl}` : '',
+        safeUnsubscribeUrl ? `\nUnsubscribe: ${safeUnsubscribeUrl}` : '',
       ]
-        .filter(Boolean)
+        .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
         .join('\n'),
     });
     return {sent: Boolean(info.messageId), messageId: info.messageId};
   } catch (err) {
-    const details = classifySmtpError(err);
+    const details = classifySmtpError(err, config.password);
     return {sent: false, reason: details.userMessage};
   } finally {
     transporter.close();

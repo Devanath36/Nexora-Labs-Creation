@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Mail,
   MessageCircle,
   Phone,
@@ -168,6 +169,9 @@ export function ContactPage({
   ).replace(/[^\d]/g, '');
   const whatsappDisplay = phoneNumber;
   const whatsappHref = `https://wa.me/${whatsappDigits}`;
+  const whatsappChannelHref =
+    OWNER_CONTACT_CONFIG.whatsappChannelUrl ??
+    'https://whatsapp.com/channel/0029Vb9XH5M35fLpgGlcsw1V';
   const emailAddress =
     OWNER_CONTACT_CONFIG.email ?? 'Devanathdevanath36@gmail.com';
 
@@ -233,10 +237,15 @@ export function ContactPage({
 
                   {/* WhatsApp */}
                   <div className="flex items-start gap-3">
-                    <MessageCircle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-gold"
-                      aria-hidden="true"
-                    />
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Message Nexora Labs Creation on WhatsApp"
+                      className="mt-0.5 shrink-0 text-gold transition-colors hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    </a>
                     <div className="min-w-0">
                       <p className="font-semibold text-warm-white">WhatsApp</p>
                       <a
@@ -246,6 +255,36 @@ export function ContactPage({
                         className="mt-0.5 inline-flex min-h-9 items-center font-mono text-sm font-medium text-gold transition-colors hover:text-gold-champagne hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold break-all"
                       >
                         {whatsappDisplay}
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Official WhatsApp Channel */}
+                  <div className="flex items-start gap-3">
+                    <a
+                      href={whatsappChannelHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open Nexora Labs Creation Official WhatsApp Channel"
+                      className="mt-0.5 shrink-0 text-gold transition-colors hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-warm-white">
+                        WhatsApp Channel
+                      </p>
+                      <a
+                        href={whatsappChannelHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-gold transition-colors hover:text-gold-champagne hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                      >
+                        <span>Follow Official Channel</span>
+                        <ExternalLink
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
                       </a>
                     </div>
                   </div>

@@ -127,6 +127,7 @@ export interface ValuePillar {
 export interface OwnerContactConfig {
   phone?: string;
   whatsappNumber?: string;
+  whatsappChannelUrl?: string;
   email?: string;
   availabilityWindow?: string;
 }

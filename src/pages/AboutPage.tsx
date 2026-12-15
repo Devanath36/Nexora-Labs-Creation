@@ -6,6 +6,7 @@ import {
   Globe,
   GraduationCap,
   Linkedin,
+  MessageCircle,
   UserRound,
 } from 'lucide-react';
 import {
@@ -348,6 +349,20 @@ export function AboutPage({onNavigate}: AboutPageProps) {
                       >
                         <FolderGit2 className="h-4 w-4" aria-hidden="true" />
                         <span>GitHub</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+
+                      <a
+                        href={profile.socialLinks.whatsappChannelUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gold bg-transparent px-5 py-2.5 text-sm font-semibold text-warm-white transition-colors duration-150 hover:border-gold-champagne hover:bg-graphite hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap shrink-0"
+                      >
+                        <MessageCircle
+                          className="h-4 w-4 text-gold"
+                          aria-hidden="true"
+                        />
+                        <span>WhatsApp Channel</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
 

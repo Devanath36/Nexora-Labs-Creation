@@ -21,6 +21,7 @@ export const BRAND_INFO = {
 export const OWNER_CONTACT_CONFIG: OwnerContactConfig = {
   phone: '6380866798',
   whatsappNumber: '916380866798',
+  whatsappChannelUrl: 'https://whatsapp.com/channel/0029Vb9XH5M35fLpgGlcsw1V',
   email: 'Devanathdevanath36@gmail.com',
 };
 

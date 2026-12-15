@@ -762,6 +762,22 @@ const MIGRATIONS: MigrationDefinition[] = [
         ON launch_subscribers(status, subscribed_at);
     `,
   },
+  {
+    version: 9,
+    name: '009_launch_subscriber_unsubscribe',
+    migrate: (db) => {
+      addColumnIfMissing(db, 'launch_subscribers', 'unsubscribe_token', 'TEXT');
+      addColumnIfMissing(db, 'launch_subscribers', 'unsubscribed_at', 'TEXT');
+      db.exec(`
+        UPDATE launch_subscribers
+        SET unsubscribe_token = LOWER(HEX(RANDOMBLOB(24)))
+        WHERE unsubscribe_token IS NULL OR TRIM(unsubscribe_token) = '';
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_launch_subscribers_unsub_token
+          ON launch_subscribers(unsubscribe_token);
+      `);
+    },
+  },
 ];
 
 function resolveConfiguredDbPath(): string {

@@ -1,12 +1,29 @@
-import {useEffect, useState} from 'react';
+import {lazy, Suspense, useEffect, useState} from 'react';
 import {ArrowRight, Calendar, Clock, Globe2, Sparkles} from 'lucide-react';
 import {
   calculateLaunchCountdown,
+  calculateLaunchProgress,
   OFFICIAL_LAUNCH_CONFIG,
   padCountdownUnit,
   type LaunchCountdownSnapshot,
+  type LaunchProgressSnapshot,
 } from '../../config/launchConfig';
 import type {NavigationOptions, PageRoute} from '../../types/studio';
+import {AnimatedCountdownDigit} from '../launch/AnimatedCountdownDigit';
+
+const LazyFuturisticBackdrop = lazy(
+  () => import('../launch/FuturisticLaunchBackdrop')
+);
+const LazyHolographicCore = lazy(
+  () => import('../launch/HolographicOrbitalCore')
+);
+
+const TECH_STRIP_ITEMS = [
+  'DIGITAL INNOVATION',
+  'INTELLIGENT TECHNOLOGY',
+  'CREATIVE SOLUTIONS',
+  'FUTURE-READY EXPERIENCES',
+] as const;
 
 interface LaunchCountdownSectionProps {
   targetTimestampMs?: number;
@@ -20,11 +37,25 @@ export function LaunchCountdownSection({
   const [countdown, setCountdown] = useState<LaunchCountdownSnapshot>(() =>
     calculateLaunchCountdown(Date.now(), targetTimestampMs)
   );
+  const [progress, setProgress] = useState<LaunchProgressSnapshot>(() =>
+    calculateLaunchProgress(
+      Date.now(),
+      OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
+      targetTimestampMs
+    )
+  );
 
   useEffect(() => {
     const syncCountdown = () => {
-      const next = calculateLaunchCountdown(Date.now(), targetTimestampMs);
+      const nowMs = Date.now();
+      const next = calculateLaunchCountdown(nowMs, targetTimestampMs);
+      const nextProgress = calculateLaunchProgress(
+        nowMs,
+        OFFICIAL_LAUNCH_CONFIG.countdownStartMs,
+        targetTimestampMs
+      );
       setCountdown(next);
+      setProgress(nextProgress);
       return next;
     };
 
@@ -73,23 +104,22 @@ export function LaunchCountdownSection({
       className="border-b border-border-grey bg-graphite py-14 sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-2xl border border-gold/35 bg-obsidian p-6 sm:p-10 lg:p-12">
-          {/* Subtle static gold top hairline and atmospheric radial light */}
+        <div className="relative overflow-hidden rounded-2xl border border-gold/40 bg-obsidian p-6 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] sm:p-10 lg:p-12">
+          <Suspense fallback={null}>
+            <LazyFuturisticBackdrop variant="contained" className="opacity-70" />
+          </Suspense>
+
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-gold/70 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(184,149,90,0.12)_0%,transparent_70%)]"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-transparent via-gold-champagne to-transparent"
           />
 
-          <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+          <div className="relative z-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
             {/* Editorial Launch Announcement */}
             <div className="lg:col-span-6">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-                <span className="font-mono font-semibold tracking-[0.14em] text-gold uppercase">
-                  {OFFICIAL_LAUNCH_CONFIG.launchType}
+                <span className="font-mono font-semibold tracking-[0.16em] text-gold uppercase">
+                  THE NEXT GENERATION OF DIGITAL INNOVATION
                 </span>
                 <span aria-hidden="true" className="text-border-grey">
                   ·
@@ -115,19 +145,19 @@ export function LaunchCountdownSection({
               >
                 {isLive
                   ? `${OFFICIAL_LAUNCH_CONFIG.projectName} Is Live!`
-                  : 'Something New Is Coming!'}
+                  : 'SOMETHING NEW IS COMING.'}
               </h2>
 
               <p className="mt-3 text-base leading-relaxed text-soft-grey sm:text-lg">
                 {isLive
                   ? `Our official live launch has arrived. Discover ${OFFICIAL_LAUNCH_CONFIG.projectName} and explore our websites, web applications, design systems, and engineering services.`
-                  : `A new journey is about to begin. Get ready to discover ${OFFICIAL_LAUNCH_CONFIG.projectName}.`}
+                  : "We're building something exciting. A new space for innovation, collaboration and digital possibilities. The next chapter begins soon."}
               </p>
 
               <p className="mt-4 font-display text-base font-semibold text-gold-champagne sm:text-lg">
                 {isLive
                   ? `Official Live Launch began on ${OFFICIAL_LAUNCH_CONFIG.launchDateNatural} at ${OFFICIAL_LAUNCH_CONFIG.launchTimeShort} ${OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation}.`
-                  : `We're Going Live on ${OFFICIAL_LAUNCH_CONFIG.launchDateNatural} at ${OFFICIAL_LAUNCH_CONFIG.launchTimeShort} ${OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation}.`}
+                  : `Official Launch: ${OFFICIAL_LAUNCH_CONFIG.launchDateDisplay} at ${OFFICIAL_LAUNCH_CONFIG.launchTimeDisplay} ${OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation}`}
               </p>
 
               {/* Structured Launch Metadata */}
@@ -197,19 +227,27 @@ export function LaunchCountdownSection({
               )}
             </div>
 
-            {/* Real-Time Countdown Display */}
+            {/* Holographic Visual + Real-Time Countdown + Progress Bar */}
             <div className="lg:col-span-6">
-              <div className="rounded-xl border border-border-grey bg-charcoal/70 p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-3 border-b border-border-grey pb-3.5">
-                  <p className="font-mono text-xs font-semibold text-soft-grey">
-                    {isLive
-                      ? 'Official Launch Active'
-                      : 'Time Remaining Until Launch'}
-                  </p>
-                  <p className="font-mono text-xs font-medium text-gold tabular-nums">
-                    {OFFICIAL_LAUNCH_CONFIG.ianaTimezone} (UTC
-                    {OFFICIAL_LAUNCH_CONFIG.utcOffset})
-                  </p>
+              <div className="rounded-2xl border border-gold/30 bg-charcoal/75 p-5 backdrop-blur-md sm:p-6">
+                <div className="mb-4 flex items-center justify-between gap-4 border-b border-border-grey/80 pb-4">
+                  <div>
+                    <p className="font-mono text-xs font-semibold text-warm-white">
+                      {isLive
+                        ? 'Official Launch Active'
+                        : 'Time Remaining Until Launch'}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] font-medium text-gold tabular-nums">
+                      {OFFICIAL_LAUNCH_CONFIG.ianaTimezone} (UTC
+                      {OFFICIAL_LAUNCH_CONFIG.utcOffset})
+                    </p>
+                  </div>
+
+                  <Suspense fallback={<div className="h-16 w-16" />}>
+                    <div className="shrink-0">
+                      <LazyHolographicCore compact />
+                    </div>
+                  </Suspense>
                 </div>
 
                 <span className="sr-only">
@@ -220,31 +258,50 @@ export function LaunchCountdownSection({
 
                 <div
                   aria-live="off"
-                  className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5"
+                  className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5"
                 >
                   {timeUnits.map((unit) => (
-                    <div
+                    <AnimatedCountdownDigit
                       key={unit.label}
-                      className={`flex flex-col items-center justify-center rounded-xl border bg-obsidian px-3 py-5 text-center transition-colors sm:py-6 ${
-                        isLive ? 'border-gold/45' : 'border-border-grey'
-                      }`}
-                    >
-                      <span
-                        data-testid={`countdown-${unit.label.toLowerCase()}`}
-                        className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                          isLive ? 'text-gold-champagne' : 'text-warm-white'
-                        }`}
-                      >
-                        {padCountdownUnit(unit.value)}
-                      </span>
-                      <span className="mt-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-gold uppercase">
-                        {unit.label}
-                      </span>
-                    </div>
+                      label={unit.label}
+                      value={padCountdownUnit(unit.value)}
+                      isLive={isLive}
+                      testId={`countdown-${unit.label.toLowerCase()}`}
+                    />
                   ))}
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border-grey pt-3.5 font-mono text-[11px] text-soft-grey">
+                {/* Real Launch Progress Bar */}
+                <div className="mt-5 rounded-xl border border-border-grey/90 bg-obsidian/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="tracking-[0.12em] text-soft-grey uppercase">
+                      Launch Trajectory Progress
+                    </span>
+                    <span
+                      data-testid="launch-progress-percent"
+                      className="font-semibold text-gold-champagne tabular-nums"
+                    >
+                      {progress.displayPercent}
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Official launch timeline progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress.percentRounded}
+                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-graphite"
+                  >
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-gold via-gold-champagne to-warm-white transition-[width] duration-700"
+                      style={{
+                        width: `${Math.max(1.5, progress.percentExact).toFixed(2)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-soft-grey">
                   <span>
                     Target: {OFFICIAL_LAUNCH_CONFIG.targetTimestampDisplay}
                   </span>
@@ -254,6 +311,20 @@ export function LaunchCountdownSection({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Technology Feature Strip */}
+          <div className="relative z-10 mt-8 border-t border-border-grey/80 pt-5">
+            <ul className="grid grid-cols-2 gap-2.5 text-center font-mono text-[10px] font-medium tracking-[0.16em] text-soft-grey uppercase sm:grid-cols-4 sm:text-[11px]">
+              {TECH_STRIP_ITEMS.map((item) => (
+                <li
+                  key={item}
+                  className="rounded-lg border border-border-grey/60 bg-charcoal/50 px-3 py-2 text-gold-champagne/90"
+                >
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

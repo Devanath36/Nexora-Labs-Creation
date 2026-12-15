@@ -80,6 +80,7 @@ export interface DeveloperProfileContent {
   socialLinks: {
     linkedinUrl: string;
     githubUrl: string;
+    whatsappChannelUrl: string;
     /** Configure your live personal portfolio URL when ready. */
     portfolioUrl: string;
     portfolioPlaceholderNote: string;
@@ -253,6 +254,8 @@ export const DEVELOPER_PROFILE: DeveloperProfileContent = {
   socialLinks: {
     linkedinUrl: 'https://www.linkedin.com/in/devanathn1706/',
     githubUrl: 'https://github.com/Devanath36',
+    whatsappChannelUrl:
+      'https://whatsapp.com/channel/0029Vb9XH5M35fLpgGlcsw1V',
     portfolioUrl: '',
     portfolioPlaceholderNote:
       'Personal Portfolio URL placeholder — configure socialLinks.portfolioUrl in src/data/aboutContent.ts when your portfolio site is live.',
