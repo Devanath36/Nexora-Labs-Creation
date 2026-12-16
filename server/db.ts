@@ -1,6 +1,22 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+
+export function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+}
+
+export function resolveWritableDataDir(): string {
+  if (isServerlessRuntime()) {
+    return path.join(os.tmpdir(), 'nexora-studio');
+  }
+  return path.resolve(process.cwd(), 'data');
+}
 
 export interface DatabaseStatusInfo {
   engine: 'sqlite';
@@ -17,8 +33,7 @@ export interface BackupResult {
   createdAt: string;
 }
 
-const DEFAULT_DB_RELATIVE_PATH = path.join('data', 'nexora-studio.db');
-const DEFAULT_BACKUP_RELATIVE_DIR = path.join('data', 'backups');
+const DEFAULT_DB_FILE_NAME = 'nexora-studio.db';
 
 let dbInstance: DatabaseSync | null = null;
 let activeDbPath = '';
@@ -902,11 +917,16 @@ const MIGRATIONS: MigrationDefinition[] = [
 
 function resolveConfiguredDbPath(): string {
   const raw = process.env.SQLITE_DB_PATH?.trim();
-  const rootDir = process.cwd();
+  const baseDir = resolveWritableDataDir();
   if (raw) {
-    return path.isAbsolute(raw) ? path.normalize(raw) : path.resolve(rootDir, raw);
+    if (path.isAbsolute(raw)) {
+      return path.normalize(raw);
+    }
+    return isServerlessRuntime()
+      ? path.resolve(baseDir, raw)
+      : path.resolve(process.cwd(), raw);
   }
-  return path.resolve(rootDir, DEFAULT_DB_RELATIVE_PATH);
+  return path.join(baseDir, DEFAULT_DB_FILE_NAME);
 }
 
 function runMigrations(db: DatabaseSync): void {
@@ -977,13 +997,17 @@ export function getDatabaseStatus(): DatabaseStatusInfo {
 
   const isProd = process.env.NODE_ENV === 'production';
   const hasCustomPath = Boolean(process.env.SQLITE_DB_PATH?.trim());
+  const serverless = isServerlessRuntime();
 
   return {
     engine: 'sqlite',
     driver: 'node:sqlite',
-    dbPath: path.relative(process.cwd(), activeDbPath) || activeDbPath,
-    ephemeralWarning:
-      isProd && !hasCustomPath
+    dbPath: serverless
+      ? activeDbPath
+      : path.relative(process.cwd(), activeDbPath) || activeDbPath,
+    ephemeralWarning: serverless
+      ? 'Running on Vercel serverless temporary storage (/tmp). SQLite data resets when serverless instances recycle; use a persistent external database or persistent Node host for durable production data.'
+      : isProd && !hasCustomPath
         ? 'Production environment is using default container-local SQLite storage. Configure a persistent volume or migrate to PostgreSQL before production deployment.'
         : null,
     migrationVersion: rows.length > 0 ? rows[rows.length - 1].version : 0,
@@ -993,7 +1017,7 @@ export function getDatabaseStatus(): DatabaseStatusInfo {
 
 export function createDatabaseBackup(): BackupResult {
   const db = getDb();
-  const backupDir = path.resolve(process.cwd(), DEFAULT_BACKUP_RELATIVE_DIR);
+  const backupDir = path.join(resolveWritableDataDir(), 'backups');
   fs.mkdirSync(backupDir, {recursive: true});
 
   const timestamp = new Date()
@@ -1021,7 +1045,7 @@ export function createDatabaseBackup(): BackupResult {
 }
 
 export function listDatabaseBackups(): BackupResult[] {
-  const backupDir = path.resolve(process.cwd(), DEFAULT_BACKUP_RELATIVE_DIR);
+  const backupDir = path.join(resolveWritableDataDir(), 'backups');
   if (!fs.existsSync(backupDir)) {
     return [];
   }

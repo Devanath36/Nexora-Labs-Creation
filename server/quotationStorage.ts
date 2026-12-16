@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {Response} from 'express';
 import type {DatabaseSync} from 'node:sqlite';
+import {resolveWritableDataDir} from './db.ts';
 
 export const QUOTATION_PDF_ROOT_DIR = path.resolve(
-  process.cwd(),
-  'data',
+  resolveWritableDataDir(),
   'quotation-pdfs'
 );
 

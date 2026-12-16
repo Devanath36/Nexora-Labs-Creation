@@ -4,11 +4,11 @@ import path from 'node:path';
 import {Router, type Response} from 'express';
 import type {AuthenticatedAdminRequest} from './auth.ts';
 import type {AuthenticatedClientRequest} from './clientAuth.ts';
-import {getDb} from './db.ts';
+import {getDb, resolveWritableDataDir} from './db.ts';
 import {sendProjectNotificationEmail} from './emailService.ts';
 import {createNotification} from './notificationsHelper.ts';
 
-const UPLOAD_ROOT_DIR = path.resolve(process.cwd(), 'data', 'uploads');
+const UPLOAD_ROOT_DIR = path.resolve(resolveWritableDataDir(), 'uploads');
 const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MB decoded binary max
 
 const ALLOWED_ATTACHMENT_TYPES = new Map<string, string[]>([
