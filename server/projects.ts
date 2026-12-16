@@ -10,12 +10,20 @@ import {
 } from './notificationsHelper.ts';
 
 export const PROJECT_STATUSES = [
-  'NOT_STARTED',
+  'NEW_ENQUIRY',
+  'REQUIREMENT_DISCUSSION',
+  'PROPOSAL_SENT',
+  'APPROVED',
   'IN_PROGRESS',
-  'ON_HOLD',
-  'UNDER_REVIEW',
+  'REVIEW',
   'COMPLETED',
   'CANCELLED',
+] as const;
+
+export const LEGACY_PROJECT_STATUSES = [
+  'NOT_STARTED',
+  'ON_HOLD',
+  'UNDER_REVIEW',
 ] as const;
 
 export const MILESTONE_STATUSES = [
@@ -34,7 +42,10 @@ export const TASK_STATUSES = [
 
 export const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
 
-const VALID_PROJECT_STATUS_SET = new Set<string>(PROJECT_STATUSES);
+const VALID_PROJECT_STATUS_SET = new Set<string>([
+  ...PROJECT_STATUSES,
+  ...LEGACY_PROJECT_STATUSES,
+]);
 const VALID_MILESTONE_STATUS_SET = new Set<string>(MILESTONE_STATUSES);
 const VALID_TASK_STATUS_SET = new Set<string>(TASK_STATUSES);
 const VALID_TASK_PRIORITY_SET = new Set<string>(TASK_PRIORITIES);
@@ -220,7 +231,8 @@ export function createAdminProjectsRouter(): Router {
       .prepare(
         `SELECT
            p.id, p.project_ref, p.client_id, p.quotation_id, p.enquiry_id,
-           p.title, p.description, p.scope, UPPER(p.status) AS status,
+           p.title, p.description, p.scope, p.requirements, p.technologies,
+           UPPER(p.status) AS status,
            p.progress_percent, p.start_date, p.deadline, p.budget_minor, p.currency,
            p.started_at, p.completed_at, p.created_at, p.updated_at,
            c.full_name AS client_name, c.email AS client_email, c.company AS client_company,
@@ -244,8 +256,8 @@ export function createAdminProjectsRouter(): Router {
       .prepare(
         `SELECT
            COUNT(*) AS totalProjects,
-           SUM(CASE WHEN UPPER(status) IN ('IN_PROGRESS', 'UNDER_REVIEW') THEN 1 ELSE 0 END) AS activeProjects,
-           SUM(CASE WHEN UPPER(status) = 'NOT_STARTED' THEN 1 ELSE 0 END) AS notStartedProjects,
+           SUM(CASE WHEN UPPER(status) IN ('NEW_ENQUIRY', 'REQUIREMENT_DISCUSSION', 'PROPOSAL_SENT', 'APPROVED', 'IN_PROGRESS', 'REVIEW', 'UNDER_REVIEW') THEN 1 ELSE 0 END) AS activeProjects,
+           SUM(CASE WHEN UPPER(status) IN ('NOT_STARTED', 'NEW_ENQUIRY') THEN 1 ELSE 0 END) AS notStartedProjects,
            SUM(CASE WHEN UPPER(status) = 'ON_HOLD' THEN 1 ELSE 0 END) AS onHoldProjects,
            SUM(CASE WHEN UPPER(status) = 'COMPLETED' THEN 1 ELSE 0 END) AS completedProjects,
            SUM(CASE WHEN UPPER(status) = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelledProjects,
@@ -334,8 +346,11 @@ export function createAdminProjectsRouter(): Router {
       title?: unknown;
       description?: unknown;
       scope?: unknown;
+      requirements?: unknown;
+      technologies?: unknown;
       startDate?: unknown;
       deadline?: unknown;
+      completedAt?: unknown;
       budget?: unknown;
       currency?: unknown;
       status?: unknown;
@@ -443,12 +458,15 @@ export function createAdminProjectsRouter(): Router {
       return;
     }
 
-    const rawStatus = sanitizeLine(body.status, 30).toUpperCase() || 'NOT_STARTED';
+    const rawStatus = sanitizeLine(body.status, 30).toUpperCase() || 'NEW_ENQUIRY';
     const status = VALID_PROJECT_STATUS_SET.has(rawStatus)
       ? rawStatus
-      : 'NOT_STARTED';
+      : 'NEW_ENQUIRY';
     const startDate =
       sanitizeDateInput(body.startDate) || new Date().toISOString().slice(0, 10);
+    const requirements =
+      sanitizeMultiline(body.requirements, 5000) || defaultScope || null;
+    const technologies = sanitizeLine(body.technologies, 600) || null;
     const deliveryNotes = sanitizeMultiline(body.deliveryNotes, 2000) || null;
     const internalNotes = sanitizeMultiline(body.internalNotes, 3000) || null;
 
@@ -457,6 +475,9 @@ export function createAdminProjectsRouter(): Router {
       : [];
 
     const nowIso = new Date().toISOString();
+    const explicitCompletedAt = sanitizeDateInput(body.completedAt);
+    const completedAt =
+      status === 'COMPLETED' ? explicitCompletedAt || nowIso : null;
     const projectId = `prj_${crypto.randomUUID()}`;
     let projectRef = '';
 
@@ -467,9 +488,10 @@ export function createAdminProjectsRouter(): Router {
       db.prepare(
         `INSERT INTO projects (
            id, project_ref, client_id, quotation_id, enquiry_id, title, description, scope,
+           requirements, technologies,
            status, progress_percent, delivery_notes, internal_notes, start_date, deadline,
            budget_minor, currency, created_by_admin_id, started_at, completed_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         projectId,
         projectRef,
@@ -478,7 +500,9 @@ export function createAdminProjectsRouter(): Router {
         enquiryId,
         defaultTitle,
         defaultDescription || null,
-        defaultScope || null,
+        defaultScope || requirements || null,
+        requirements,
+        technologies,
         status,
         status === 'COMPLETED' ? 100 : 0,
         deliveryNotes,
@@ -488,8 +512,10 @@ export function createAdminProjectsRouter(): Router {
         budgetMinor,
         currency,
         req.admin?.id ?? null,
-        status === 'IN_PROGRESS' ? nowIso : null,
-        status === 'COMPLETED' ? nowIso : null,
+        ['IN_PROGRESS', 'APPROVED', 'REVIEW', 'UNDER_REVIEW'].includes(status)
+          ? nowIso
+          : null,
+        completedAt,
         nowIso,
         nowIso
       );
@@ -614,7 +640,8 @@ export function createAdminProjectsRouter(): Router {
       .prepare(
         `SELECT
            p.id, p.project_ref, p.client_id, p.quotation_id, p.enquiry_id,
-           p.title, p.description, p.scope, UPPER(p.status) AS status,
+           p.title, p.description, p.scope, p.requirements, p.technologies,
+           UPPER(p.status) AS status,
            p.progress_percent, p.delivery_notes, p.internal_notes,
            p.start_date, p.deadline, p.budget_minor, p.currency,
            p.started_at, p.completed_at, p.created_at, p.updated_at
@@ -758,9 +785,12 @@ export function createAdminProjectsRouter(): Router {
       title?: unknown;
       description?: unknown;
       scope?: unknown;
+      requirements?: unknown;
+      technologies?: unknown;
       status?: unknown;
       startDate?: unknown;
       deadline?: unknown;
+      completedAt?: unknown;
       budget?: unknown;
       currency?: unknown;
       deliveryNotes?: unknown;
@@ -782,11 +812,17 @@ export function createAdminProjectsRouter(): Router {
     const nowIso = new Date().toISOString();
     const startedAt =
       existing.started_at ||
-      (nextStatus === 'IN_PROGRESS' ? nowIso : null);
+      (['IN_PROGRESS', 'APPROVED', 'REVIEW', 'UNDER_REVIEW'].includes(nextStatus)
+        ? nowIso
+        : null);
+    const explicitCompletedAt =
+      body.completedAt !== undefined ? sanitizeDateInput(body.completedAt) : undefined;
     const completedAt =
-      nextStatus === 'COMPLETED'
-        ? existing.completed_at || nowIso
-        : null;
+      explicitCompletedAt !== undefined
+        ? explicitCompletedAt
+        : nextStatus === 'COMPLETED'
+          ? existing.completed_at || nowIso
+          : null;
 
     const currencyRaw = sanitizeLine(body.currency, 10).toUpperCase();
     const currency = ALLOWED_CURRENCIES.has(currencyRaw) ? currencyRaw : undefined;
@@ -798,6 +834,8 @@ export function createAdminProjectsRouter(): Router {
          SET title = ?,
              description = COALESCE(?, description),
              scope = COALESCE(?, scope),
+             requirements = ?,
+             technologies = ?,
              status = ?,
              start_date = COALESCE(?, start_date),
              deadline = ?,
@@ -817,6 +855,12 @@ export function createAdminProjectsRouter(): Router {
         body.scope !== undefined
           ? sanitizeMultiline(body.scope, 5000) || null
           : null,
+        body.requirements !== undefined
+          ? sanitizeMultiline(body.requirements, 5000) || null
+          : (db.prepare('SELECT requirements FROM projects WHERE id = ?').get(existing.id) as {requirements?: string | null} | undefined)?.requirements ?? null,
+        body.technologies !== undefined
+          ? sanitizeLine(body.technologies, 600) || null
+          : (db.prepare('SELECT technologies FROM projects WHERE id = ?').get(existing.id) as {technologies?: string | null} | undefined)?.technologies ?? null,
         nextStatus,
         body.startDate !== undefined ? sanitizeDateInput(body.startDate) : null,
         body.deadline !== undefined ? sanitizeDateInput(body.deadline) : null,

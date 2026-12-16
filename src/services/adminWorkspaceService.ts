@@ -27,12 +27,34 @@ export const ADMIN_QUOTATION_STATUSES = [
 
 export type AdminQuotationStatus = (typeof ADMIN_QUOTATION_STATUSES)[number];
 
+export const CLIENT_STATUSES = [
+  'LEAD',
+  'ACTIVE',
+  'COMPLETED',
+  'INACTIVE',
+] as const;
+
+export type ClientStatus = (typeof CLIENT_STATUSES)[number];
+
+export interface CurrencyRevenueBucket {
+  currency: string;
+  quotedTotalMinor: number;
+  agreedTotalMinor: number;
+  advanceTotalMinor: number;
+  receivedRevenueMinor: number;
+  pendingPaymentsMinor: number;
+  invoiceCount: number;
+  paidInvoiceCount: number;
+  overdueInvoiceCount: number;
+}
+
 export interface OverviewStats {
   totalEnquiries: number;
   newEnquiries: number;
   reviewedEnquiries: number;
   pendingEnquiries: number;
   totalClients: number;
+  activeClients: number;
   totalQuotations: number;
   draftQuotations: number;
   sentQuotations: number;
@@ -43,8 +65,23 @@ export interface OverviewStats {
   totalProjects: number;
   activeProjects: number;
   completedProjects: number;
+  totalWebsiteVisitors: number;
+  uniqueWebsiteVisitors: number;
   unreadMessages: number;
   unreadNotifications: number;
+  defaultCurrency: 'INR' | 'USD' | 'EUR' | 'GBP';
+  revenueByCurrency: Record<string, CurrencyRevenueBucket>;
+}
+
+export interface RecentFeedbackSummaryItem {
+  id: string;
+  client_name: string;
+  project_name: string;
+  rating: number;
+  feedback_text: string;
+  review_date: string;
+  permission_to_publish: number;
+  publication_status: ReviewPublicationStatus;
 }
 
 export interface AdminEnquiryItem {
@@ -86,7 +123,11 @@ export interface AdminClientItem {
   full_name: string;
   email: string;
   phone: string | null;
+  secondary_contact: string | null;
   company: string | null;
+  status: ClientStatus;
+  project_requirements: string | null;
+  communication_notes: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -100,15 +141,25 @@ export interface AdminClientItem {
 }
 
 export const PROJECT_STATUSES = [
-  'NOT_STARTED',
+  'NEW_ENQUIRY',
+  'REQUIREMENT_DISCUSSION',
+  'PROPOSAL_SENT',
+  'APPROVED',
   'IN_PROGRESS',
-  'ON_HOLD',
-  'UNDER_REVIEW',
+  'REVIEW',
   'COMPLETED',
   'CANCELLED',
 ] as const;
 
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+export const LEGACY_PROJECT_STATUSES = [
+  'NOT_STARTED',
+  'ON_HOLD',
+  'UNDER_REVIEW',
+] as const;
+
+export type ProjectStatus =
+  | (typeof PROJECT_STATUSES)[number]
+  | (typeof LEGACY_PROJECT_STATUSES)[number];
 
 export const MILESTONE_STATUSES = [
   'PENDING',
@@ -140,6 +191,8 @@ export interface AdminProjectItem {
   title: string;
   description: string | null;
   scope: string | null;
+  requirements: string | null;
+  technologies: string | null;
   status: ProjectStatus;
   progress_percent: number;
   delivery_notes: string | null;
@@ -287,6 +340,163 @@ export interface WorkspaceSettings {
   notifyNewEnquiry: boolean;
   notifyEnquiryStatusChange: boolean;
   notifyQuotationActivity: boolean;
+}
+
+export interface AnalyticsTrendPoint {
+  key: string;
+  label: string;
+  visitors: number;
+  uniqueVisitors: number;
+  pageViews: number;
+  enquiries: number;
+}
+
+export interface AnalyticsDashboardResponse {
+  rangeDays: number;
+  ga4: {
+    configured: boolean;
+    measurementId: string | null;
+  };
+  summary: {
+    totalVisitors: number;
+    uniqueVisitors: number;
+    returningVisitors: number;
+    pageViews: number;
+    avgEngagementSeconds: number;
+    avgPagesPerVisit: number;
+    enquiriesInRange: number;
+    enquiryConversionRate: number;
+    allTimeTotalVisitors: number;
+    allTimeUniqueVisitors: number;
+    allTimePageViews: number;
+  };
+  trends: {
+    daily: AnalyticsTrendPoint[];
+    weekly: AnalyticsTrendPoint[];
+    monthly: AnalyticsTrendPoint[];
+  };
+  trafficSources: Array<{
+    source: string;
+    visitors: number;
+    uniqueVisitors: number;
+    pageViews: number;
+    sharePercent: number;
+  }>;
+  topPages: Array<{
+    path: string;
+    pageViews: number;
+    uniqueVisitors: number;
+    avgEngagementSeconds: number;
+  }>;
+  deviceBreakdown: Array<{
+    device: string;
+    visitors: number;
+  }>;
+}
+
+export const INVOICE_STATUSES = [
+  'DRAFT',
+  'ISSUED',
+  'PARTIALLY_PAID',
+  'PAID',
+  'OVERDUE',
+  'CANCELLED',
+] as const;
+
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const PAYMENT_TYPES = ['ADVANCE', 'MILESTONE', 'PARTIAL', 'FINAL'] as const;
+export type PaymentType = (typeof PAYMENT_TYPES)[number];
+
+export interface ProjectInvoiceItem {
+  id: string;
+  invoice_number: string;
+  project_id: string | null;
+  client_id: string | null;
+  quotation_id: string | null;
+  project_name_snapshot: string;
+  client_name_snapshot: string;
+  currency: 'INR' | 'USD' | 'EUR' | 'GBP';
+  quoted_amount_minor: number;
+  agreed_amount_minor: number;
+  advance_amount_minor: number;
+  received_amount_minor: number;
+  remaining_balance_minor: number;
+  pending_payment_minor: number;
+  invoice_status: InvoiceStatus;
+  issued_at: string | null;
+  due_date: string | null;
+  paid_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  project_ref?: string | null;
+  project_title?: string | null;
+  project_status?: string | null;
+  client_name?: string | null;
+  client_email?: string | null;
+  client_company?: string | null;
+  quote_number?: string | null;
+}
+
+export interface PaymentTransactionItem {
+  id: string;
+  invoice_id: string;
+  project_id: string | null;
+  client_id: string | null;
+  payment_type: PaymentType;
+  amount_minor: number;
+  currency: 'INR' | 'USD' | 'EUR' | 'GBP';
+  payment_method: string;
+  reference_code: string | null;
+  payment_date: string;
+  notes: string | null;
+  created_at: string;
+  invoice_number?: string;
+  project_name_snapshot?: string;
+  client_name_snapshot?: string;
+}
+
+export interface UninvoicedProjectOption {
+  id: string;
+  project_ref: string;
+  title: string;
+  client_id: string | null;
+  quotation_id: string | null;
+  budget_minor: number;
+  currency: 'INR' | 'USD' | 'EUR' | 'GBP';
+  status: string;
+  client_name: string | null;
+  quoted_amount_minor: number | null;
+  quote_number: string | null;
+}
+
+export const REVIEW_PUBLICATION_STATUSES = [
+  'DRAFT',
+  'PUBLISHED',
+  'ARCHIVED',
+] as const;
+
+export type ReviewPublicationStatus =
+  (typeof REVIEW_PUBLICATION_STATUSES)[number];
+
+export interface ClientReviewItem {
+  id: string;
+  client_id: string | null;
+  project_id: string | null;
+  client_name: string;
+  project_name: string;
+  rating: number;
+  feedback_text: string;
+  review_date: string;
+  permission_to_publish: number;
+  publication_status: ReviewPublicationStatus;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  project_ref?: string | null;
+  client_email?: string | null;
+  client_company?: string | null;
 }
 
 export interface ActiveSessionInfo {
@@ -537,6 +747,7 @@ export const adminWorkspaceService = {
       stats: OverviewStats;
       latestSubmissions: AdminEnquiryItem[];
       recentActivity: AdminNotificationItem[];
+      recentFeedback: RecentFeedbackSummaryItem[];
     }>('/api/admin/overview');
   },
 
@@ -622,13 +833,31 @@ export const adminWorkspaceService = {
     );
   },
 
-  listClients(q?: string) {
+  listClients(q?: string, status?: string) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
+    if (status && status !== 'ALL') params.set('status', status);
     const qs = params.toString();
     return adminRequest<{clients: AdminClientItem[]}>(
       `/api/admin/clients${qs ? `?${qs}` : ''}`
     );
+  },
+
+  createClient(payload: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    secondaryContact?: string;
+    company?: string;
+    status?: ClientStatus;
+    projectRequirements?: string;
+    communicationNotes?: string;
+    notes?: string;
+  }) {
+    return adminRequest<{client: AdminClientItem}>('/api/admin/clients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   getClientDetail(id: string) {
@@ -656,7 +885,16 @@ export const adminWorkspaceService = {
 
   updateClient(
     id: string,
-    payload: {fullName: string; phone?: string; company?: string; notes?: string}
+    payload: {
+      fullName: string;
+      phone?: string;
+      secondaryContact?: string;
+      company?: string;
+      status?: ClientStatus;
+      projectRequirements?: string;
+      communicationNotes?: string;
+      notes?: string;
+    }
   ) {
     return adminRequest<{client: AdminClientItem}>(
       `/api/admin/clients/${encodeURIComponent(id)}`,
@@ -971,8 +1209,11 @@ export const adminWorkspaceService = {
     title?: string;
     description?: string;
     scope?: string;
+    requirements?: string;
+    technologies?: string;
     startDate?: string;
     deadline?: string;
+    completedAt?: string;
     budget?: number | string;
     currency?: string;
     status?: ProjectStatus;
@@ -1024,9 +1265,12 @@ export const adminWorkspaceService = {
       title?: string;
       description?: string;
       scope?: string;
+      requirements?: string;
+      technologies?: string;
       status?: ProjectStatus;
       startDate?: string;
       deadline?: string;
+      completedAt?: string;
       budget?: number;
       currency?: string;
       deliveryNotes?: string;
@@ -1226,6 +1470,173 @@ export const adminWorkspaceService = {
         method: 'POST',
         body: JSON.stringify(payload),
       }
+    );
+  },
+
+  // =========================================================================
+  // WEBSITE ANALYTICS
+  // =========================================================================
+  getAnalytics(days: 7 | 30 | 90 | 365 = 30) {
+    return adminRequest<AnalyticsDashboardResponse>(
+      `/api/admin/analytics?days=${days}`
+    );
+  },
+
+  // =========================================================================
+  // REVENUE & PAYMENT TRACKING
+  // =========================================================================
+  getRevenue(status?: string) {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    const qs = params.toString();
+    return adminRequest<{
+      byCurrency: Record<string, CurrencyRevenueBucket>;
+      invoices: ProjectInvoiceItem[];
+      recentPayments: PaymentTransactionItem[];
+      projectsWithoutInvoice: UninvoicedProjectOption[];
+    }>(`/api/admin/revenue${qs ? `?${qs}` : ''}`);
+  },
+
+  createInvoice(payload: {
+    projectId?: string | null;
+    clientId?: string | null;
+    quotationId?: string | null;
+    projectName?: string;
+    clientName?: string;
+    currency?: 'INR' | 'USD' | 'EUR' | 'GBP';
+    quotedAmount?: number | string;
+    agreedAmount?: number | string;
+    advanceAmount?: number | string;
+    invoiceStatus?: InvoiceStatus;
+    dueDate?: string;
+    paymentMethod?: string;
+    paymentDate?: string;
+    referenceCode?: string;
+    notes?: string;
+  }) {
+    return adminRequest<{invoice: ProjectInvoiceItem}>(
+      '/api/admin/revenue/invoices',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  updateInvoice(
+    id: string,
+    payload: {
+      quotedAmount?: number | string;
+      agreedAmount?: number | string;
+      invoiceStatus?: InvoiceStatus;
+      dueDate?: string;
+      notes?: string;
+    }
+  ) {
+    return adminRequest<{invoice: ProjectInvoiceItem}>(
+      `/api/admin/revenue/invoices/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getInvoicePayments(invoiceId: string) {
+    return adminRequest<{payments: PaymentTransactionItem[]}>(
+      `/api/admin/revenue/invoices/${encodeURIComponent(invoiceId)}/payments`
+    );
+  },
+
+  recordPayment(
+    invoiceId: string,
+    payload: {
+      amount: number | string;
+      paymentType?: PaymentType;
+      paymentMethod?: string;
+      referenceCode?: string;
+      paymentDate?: string;
+      notes?: string;
+    }
+  ) {
+    return adminRequest<{
+      payment: PaymentTransactionItem;
+      invoice: ProjectInvoiceItem;
+    }>(`/api/admin/revenue/invoices/${encodeURIComponent(invoiceId)}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deletePayment(invoiceId: string, paymentId: string) {
+    return adminRequest<{ok: boolean; invoice: ProjectInvoiceItem}>(
+      `/api/admin/revenue/invoices/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(paymentId)}`,
+      {method: 'DELETE'}
+    );
+  },
+
+  // =========================================================================
+  // CLIENT REVIEWS & TESTIMONIALS
+  // =========================================================================
+  listReviews(status?: string) {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    const qs = params.toString();
+    return adminRequest<{
+      stats: {
+        total: number;
+        published: number;
+        draft: number;
+        archived: number;
+        withPermission: number;
+        averageRating: number;
+      };
+      reviews: ClientReviewItem[];
+    }>(`/api/admin/reviews${qs ? `?${qs}` : ''}`);
+  },
+
+  createReview(payload: {
+    clientId?: string | null;
+    projectId?: string | null;
+    clientName: string;
+    projectName: string;
+    rating: number;
+    feedbackText: string;
+    reviewDate?: string;
+    permissionToPublish: boolean;
+    publicationStatus: ReviewPublicationStatus;
+  }) {
+    return adminRequest<{review: ClientReviewItem}>('/api/admin/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateReview(
+    id: string,
+    payload: {
+      clientName?: string;
+      projectName?: string;
+      rating?: number;
+      feedbackText?: string;
+      reviewDate?: string;
+      permissionToPublish?: boolean;
+      publicationStatus?: ReviewPublicationStatus;
+    }
+  ) {
+    return adminRequest<{review: ClientReviewItem}>(
+      `/api/admin/reviews/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deleteReview(id: string) {
+    return adminRequest<{ok: boolean}>(
+      `/api/admin/reviews/${encodeURIComponent(id)}`,
+      {method: 'DELETE'}
     );
   },
 };

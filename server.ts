@@ -2,7 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import express, {type Request, type Response} from 'express';
+import express, {type NextFunction, type Request, type Response} from 'express';
 import {
   classifySmtpError,
   getSmtpConfig,
@@ -39,14 +39,14 @@ import {
 } from './server/quotations.ts';
 import {isAllowedRequestOrigin} from './server/originSecurity.ts';
 import {
-  createLaunchGateMiddleware,
-  handleLaunchStatusGet,
-} from './server/launchGate.ts';
+  createAdminAnalyticsRouter,
+  createPublicAnalyticsRouter,
+} from './server/analytics.ts';
+import {createAdminRevenueRouter} from './server/revenue.ts';
 import {
-  createAdminLaunchNotificationsRouter,
-  createPublicLaunchNotificationsRouter,
-  startLaunchNotificationScheduler,
-} from './server/launchNotifications.ts';
+  createAdminReviewsRouter,
+  createPublicReviewsRouter,
+} from './server/reviews.ts';
 
 interface EnquiryPayloadBody {
   fullName?: unknown;
@@ -438,13 +438,6 @@ async function startServer(): Promise<void> {
 
   const isProd = process.env.NODE_ENV === 'production';
 
-  app.get('/api/launch-status', handleLaunchStatusGet);
-
-  // Server-authoritative launch gate: enforces Coming Soon lock across public pages & APIs before launch
-  app.use(createLaunchGateMiddleware({isProd}));
-
-  app.use('/api/launch-notifications', createPublicLaunchNotificationsRouter());
-
   let lastStartupVerify:
     | (Awaited<ReturnType<typeof verifySmtpConnection>> & {checkedAt: string})
     | null = null;
@@ -516,6 +509,8 @@ async function startServer(): Promise<void> {
     }
   );
 
+  app.use('/api/analytics', createPublicAnalyticsRouter());
+  app.use('/api/reviews', createPublicReviewsRouter());
   app.post('/api/enquiries', handleEnquiryPost);
   app.use('/api/admin/auth', createAdminAuthRouter());
   app.use(
@@ -524,6 +519,27 @@ async function startServer(): Promise<void> {
     requireAdmin,
     requireCsrf,
     createAdminSystemRouter()
+  );
+  app.use(
+    '/api/admin/analytics',
+    requireAuth,
+    requireAdmin,
+    requireCsrf,
+    createAdminAnalyticsRouter()
+  );
+  app.use(
+    '/api/admin/revenue',
+    requireAuth,
+    requireAdmin,
+    requireCsrf,
+    createAdminRevenueRouter()
+  );
+  app.use(
+    '/api/admin/reviews',
+    requireAuth,
+    requireAdmin,
+    requireCsrf,
+    createAdminReviewsRouter()
   );
   app.use(
     '/api/admin/quotations',
@@ -545,13 +561,6 @@ async function startServer(): Promise<void> {
     requireAdmin,
     requireCsrf,
     createAdminMessagesRouter()
-  );
-  app.use(
-    '/api/admin/launch-notifications',
-    requireAuth,
-    requireAdmin,
-    requireCsrf,
-    createAdminLaunchNotificationsRouter()
   );
   app.use(
     '/api/admin',
@@ -582,6 +591,66 @@ async function startServer(): Promise<void> {
     createGmailRouter()
   );
 
+  // Ensure unmatched /api/* routes return JSON instead of SPA HTML
+  app.use('/api', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({
+      ok: false,
+      code: 'API_NOT_FOUND',
+      error: 'Requested API endpoint was not found.',
+    });
+  });
+
+  // Ensure JSON body-parser errors and unhandled /api exceptions always return structured JSON
+  app.use(
+    '/api',
+    (
+      err: unknown,
+      _req: Request,
+      res: Response,
+      next: NextFunction
+    ): void => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const typed = err as {type?: string; status?: number; statusCode?: number; message?: string};
+      const status =
+        typeof typed.status === 'number'
+          ? typed.status
+          : typeof typed.statusCode === 'number'
+            ? typed.statusCode
+            : 500;
+
+      if (typed.type === 'entity.parse.failed') {
+        res.status(400).json({
+          ok: false,
+          code: 'INVALID_JSON',
+          error: 'Invalid JSON request payload.',
+        });
+        return;
+      }
+      if (typed.type === 'entity.too.large') {
+        res.status(413).json({
+          ok: false,
+          code: 'PAYLOAD_TOO_LARGE',
+          error: 'Request payload is too large.',
+        });
+        return;
+      }
+
+      console.error('[api-error]', typed.message || 'Unhandled API error');
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        ok: false,
+        code: 'INTERNAL_API_ERROR',
+        error:
+          status === 400
+            ? 'Invalid request payload.'
+            : 'Internal server error while processing your request.',
+      });
+    }
+  );
+
   const rootDir = process.cwd();
 
   if (!isProd) {
@@ -608,7 +677,6 @@ async function startServer(): Promise<void> {
   const port = Number(process.env.PORT || 3000);
   app.listen(port, '0.0.0.0', () => {
     console.log(`Nexora Labs Creation server running on port ${port}`);
-    startLaunchNotificationScheduler();
     void verifySmtpConnection().then((status) => {
       lastStartupVerify = {...status, checkedAt: new Date().toISOString()};
       if (status.ok) {

@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
-import {BrandLogo} from './components/common/BrandLogo';
 import {
   BackToTopButton,
   ScrollProgressBar,
@@ -13,18 +12,12 @@ import {
 import {Footer} from './components/layout/Footer';
 import {Navbar} from './components/layout/Navbar';
 import {apiUrl} from './config/apiBase';
-import {
-  evaluateLaunchGateState,
-  isAdminPortalPath,
-  type LaunchGateState,
-} from './config/launchConfig';
 import {SERVICES} from './data/studioContent';
 import {useExchangeRates} from './hooks/useExchangeRates';
 import {AboutPage} from './pages/AboutPage';
 import {ClientEnquiryDashboardPage} from './pages/ClientEnquiryDashboardPage';
 import {ClientPortalPage} from './pages/ClientPortalPage';
 import {ClientQuotationPage} from './pages/ClientQuotationPage';
-import {ComingSoonPage} from './pages/ComingSoonPage';
 import {ContactPage} from './pages/ContactPage';
 import {FaqPage} from './pages/FaqPage';
 import {HomePage} from './pages/HomePage';
@@ -60,6 +53,18 @@ const ROUTE_PATHS: Record<PageRoute, string> = {
   'client-portal': '/client-portal',
   'track-enquiry': '/track-enquiry',
 };
+
+function isAdminPortalPath(rawPath: string): boolean {
+  const normalized = (rawPath.split('?')[0]?.split('#')[0] || '/')
+    .replace(/\/{2,}/g, '/')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  return (
+    normalized === '/studio-control' ||
+    normalized === '/gmail' ||
+    normalized.startsWith('/studio-control/recover/')
+  );
+}
 
 function resolveRouteFromLocation(): RouteMatch {
   if (typeof window === 'undefined') {
@@ -212,38 +217,6 @@ export default function App() {
 
   const prefersReducedMotion = useReducedMotion();
   const currencyState = useExchangeRates();
-  const [launchGate, setLaunchGate] = useState<LaunchGateState>(() =>
-    evaluateLaunchGateState(Date.now())
-  );
-  const [launchStatusResolved, setLaunchStatusResolved] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    const refreshLaunchStatus = async () => {
-      try {
-        const res = await fetch(apiUrl('/api/launch-status'), {
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as LaunchGateState;
-        if (active && typeof data.isLive === 'boolean') {
-          setLaunchGate(data);
-        }
-      } catch {
-        // Keep conservative fail-closed state on transient network failure
-      } finally {
-        if (active) {
-          setLaunchStatusResolved(true);
-        }
-      }
-    };
-
-    void refreshLaunchStatus();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -272,13 +245,117 @@ export default function App() {
     (typeof window !== 'undefined' &&
       isAdminPortalPath(window.location.pathname));
 
-  const isWebsiteLive = launchStatusResolved && launchGate.isLive;
+  // Real first-party public traffic & engagement tracker (plus optional GA4 gtag)
+  const lastTrackedPathRef = useRef<string>('');
+  useEffect(() => {
+    if (typeof window === 'undefined' || isAdminRoute) return;
+
+    const getSessionId = () => {
+      try {
+        let sid = window.sessionStorage.getItem('nlc_analytics_sid');
+        if (!sid) {
+          sid = `ses_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+          window.sessionStorage.setItem('nlc_analytics_sid', sid);
+        }
+        return sid;
+      } catch {
+        return `ses_${Date.now().toString(36)}`;
+      }
+    };
+
+    const sessionId = getSessionId();
+    const pathname = window.location.pathname || '/';
+    const searchParams = new URLSearchParams(window.location.search);
+    const utmSource = searchParams.get('utm_source') || '';
+    const utmMedium = searchParams.get('utm_medium') || '';
+    const referrer = document.referrer || '';
+    const pageTitle = document.title || '';
+    const enteredAt = Date.now();
+
+    if (lastTrackedPathRef.current !== pathname) {
+      lastTrackedPathRef.current = pathname;
+      void fetch(apiUrl('/api/analytics/collect'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          eventType: 'pageview',
+          path: pathname,
+          pageTitle,
+          referrer,
+          utmSource,
+          utmMedium,
+          sessionId,
+        }),
+        keepalive: true,
+      }).catch(() => {
+        // Never block visitor experience if analytics request fails
+      });
+
+      const gaId = (
+        import.meta.env.VITE_GA4_MEASUREMENT_ID as string | undefined
+      )?.trim();
+      if (gaId && /^G-[A-Z0-9]{4,20}$/i.test(gaId)) {
+        const w = window as unknown as {
+          dataLayer?: unknown[];
+          gtag?: (...args: unknown[]) => void;
+        };
+        if (!document.getElementById('nlc-ga4-script')) {
+          w.dataLayer = w.dataLayer || [];
+          w.gtag = function gtag(...args: unknown[]) {
+            w.dataLayer?.push(args);
+          };
+          w.gtag('js', new Date());
+          const script = document.createElement('script');
+          script.id = 'nlc-ga4-script';
+          script.async = true;
+          script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
+          document.head.appendChild(script);
+        }
+        w.gtag?.('config', gaId, {page_path: pathname});
+      }
+    }
+
+    let engagementSent = false;
+    const sendEngagement = () => {
+      if (engagementSent) return;
+      const durationMs = Date.now() - enteredAt;
+      if (durationMs < 1000) return;
+      engagementSent = true;
+      const payload = JSON.stringify({
+        eventType: 'engagement',
+        path: pathname,
+        sessionId,
+        durationMs,
+      });
+      if (navigator.sendBeacon) {
+        const blob = new Blob([payload], {type: 'application/json'});
+        navigator.sendBeacon(apiUrl('/api/analytics/collect'), blob);
+      } else {
+        void fetch(apiUrl('/api/analytics/collect'), {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        sendEngagement();
+      }
+    };
+
+    window.addEventListener('pagehide', sendEngagement);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', sendEngagement);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      sendEngagement();
+    };
+  }, [currentPage, selectedServiceId, isAdminRoute]);
 
   const navigate = (page: PageRoute, options?: NavigationOptions) => {
-    if (!isWebsiteLive && page !== 'studio-control' && page !== 'gmail') {
-      window.location.replace('/');
-      return;
-    }
 
     setSelectedServiceId(page === 'services' ? options?.serviceId : undefined);
     setQuotationToken(page === 'quotation' ? options?.token : undefined);
@@ -320,43 +397,6 @@ export default function App() {
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
   };
-
-  if (!isWebsiteLive && !isAdminRoute) {
-    if (!launchStatusResolved) {
-      return <div className="min-h-screen bg-obsidian" aria-busy="true" />;
-    }
-    return (
-      <ComingSoonPage
-        initialServerNowMs={launchGate.serverNowMs}
-        onLaunchActivated={(nextState) => {
-          setLaunchGate(nextState);
-          setLaunchStatusResolved(true);
-        }}
-      />
-    );
-  }
-
-  if (!isWebsiteLive && isAdminRoute) {
-    return (
-      <div className="flex min-h-screen flex-col bg-obsidian text-warm-white">
-        <header className="sticky top-0 z-40 border-b border-border-grey bg-obsidian/95 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <BrandLogo variant="horizontal" tone="primary" size="nav" />
-            <span className="font-mono text-xs font-semibold tracking-wider text-gold-champagne">
-              Pre-Launch Studio Control
-            </span>
-          </div>
-        </header>
-
-        <main id="main-content" className="flex-1">
-          <StudioControlPage
-            onNavigate={navigate}
-            recoveryToken={adminRecoveryToken}
-          />
-        </main>
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen flex-col bg-obsidian text-warm-white">

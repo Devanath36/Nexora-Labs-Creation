@@ -13,6 +13,16 @@ import {
   syncApproachingTaskDeadlineNotifications,
 } from './notificationsHelper.ts';
 import {createAdminClientInviteHandler} from './projects.ts';
+import {computeRevenueSummaryByCurrency} from './revenue.ts';
+
+export const CLIENT_STATUSES = [
+  'LEAD',
+  'ACTIVE',
+  'COMPLETED',
+  'INACTIVE',
+] as const;
+
+const VALID_CLIENT_STATUS_SET = new Set<string>(CLIENT_STATUSES);
 
 export const ENQUIRY_STATUSES = [
   'NEW',
@@ -79,8 +89,13 @@ export function createAdminWorkspaceRouter(): Router {
     };
 
     const clientStats = db
-      .prepare('SELECT COUNT(*) AS totalClients FROM clients')
-      .get() as {totalClients: number};
+      .prepare(
+        `SELECT
+           COUNT(*) AS totalClients,
+           SUM(CASE WHEN UPPER(COALESCE(status, 'LEAD')) = 'ACTIVE' THEN 1 ELSE 0 END) AS activeClients
+         FROM clients`
+      )
+      .get() as {totalClients: number; activeClients: number | null};
 
     const quotationStats = db
       .prepare(
@@ -108,7 +123,7 @@ export function createAdminWorkspaceRouter(): Router {
       .prepare(
         `SELECT
            COUNT(*) AS totalProjects,
-           SUM(CASE WHEN UPPER(status) IN ('IN_PROGRESS', 'UNDER_REVIEW') THEN 1 ELSE 0 END) AS activeProjects,
+           SUM(CASE WHEN UPPER(status) IN ('NEW_ENQUIRY', 'REQUIREMENT_DISCUSSION', 'PROPOSAL_SENT', 'APPROVED', 'IN_PROGRESS', 'REVIEW', 'UNDER_REVIEW', 'NOT_STARTED', 'ON_HOLD') THEN 1 ELSE 0 END) AS activeProjects,
            SUM(CASE WHEN UPPER(status) = 'COMPLETED' THEN 1 ELSE 0 END) AS completedProjects
          FROM projects`
       )
@@ -117,6 +132,35 @@ export function createAdminWorkspaceRouter(): Router {
       activeProjects: number | null;
       completedProjects: number | null;
     };
+
+    const visitorStats = db
+      .prepare(
+        `SELECT
+           COUNT(DISTINCT session_id) AS totalWebsiteVisitors,
+           COUNT(DISTINCT visitor_hash) AS uniqueWebsiteVisitors
+         FROM site_analytics_events
+         WHERE event_type = 'pageview'`
+      )
+      .get() as {
+      totalWebsiteVisitors: number;
+      uniqueWebsiteVisitors: number;
+    };
+
+    const revenueByCurrency = computeRevenueSummaryByCurrency();
+    const defaultCurrencyRow = db
+      .prepare("SELECT value_json FROM studio_settings WHERE key = 'workspace'")
+      .get() as {value_json: string} | undefined;
+    let defaultCurrency = 'INR';
+    if (defaultCurrencyRow?.value_json) {
+      try {
+        const parsed = JSON.parse(defaultCurrencyRow.value_json) as {
+          defaultCurrency?: string;
+        };
+        if (parsed.defaultCurrency) defaultCurrency = parsed.defaultCurrency;
+      } catch {
+        // fallback to INR
+      }
+    }
 
     const unreadMessagesRow = db
       .prepare(
@@ -128,7 +172,11 @@ export function createAdminWorkspaceRouter(): Router {
 
     const notificationStats = db
       .prepare(
-        "SELECT COUNT(*) AS unreadNotifications FROM notifications WHERE recipient_type = 'admin' AND is_read = 0"
+        `SELECT COUNT(*) AS unreadNotifications
+         FROM notifications
+         WHERE recipient_type = 'admin'
+           AND is_read = 0
+           AND LOWER(COALESCE(type, '')) NOT LIKE 'launch%'`
       )
       .get() as {unreadNotifications: number};
 
@@ -148,8 +196,19 @@ export function createAdminWorkspaceRouter(): Router {
         `SELECT id, type, title, message, entity_type, entity_id, is_read, created_at
          FROM notifications
          WHERE recipient_type = 'admin'
+           AND LOWER(COALESCE(type, '')) NOT LIKE 'launch%'
          ORDER BY created_at DESC
          LIMIT 10`
+      )
+      .all();
+
+    const recentFeedback = db
+      .prepare(
+        `SELECT id, client_name, project_name, rating, feedback_text, review_date,
+                permission_to_publish, UPPER(publication_status) AS publication_status
+         FROM client_reviews
+         ORDER BY review_date DESC, created_at DESC
+         LIMIT 5`
       )
       .all();
 
@@ -161,6 +220,7 @@ export function createAdminWorkspaceRouter(): Router {
         reviewedEnquiries: enquiryStats.reviewedEnquiries || 0,
         pendingEnquiries: enquiryStats.pendingEnquiries || 0,
         totalClients: clientStats.totalClients || 0,
+        activeClients: clientStats.activeClients || 0,
         totalQuotations: quotationStats.totalQuotations || 0,
         draftQuotations: quotationStats.draftQuotations || 0,
         sentQuotations: quotationStats.sentQuotations || 0,
@@ -172,11 +232,16 @@ export function createAdminWorkspaceRouter(): Router {
         totalProjects: projectStats.totalProjects || 0,
         activeProjects: projectStats.activeProjects || 0,
         completedProjects: projectStats.completedProjects || 0,
+        totalWebsiteVisitors: visitorStats?.totalWebsiteVisitors || 0,
+        uniqueWebsiteVisitors: visitorStats?.uniqueWebsiteVisitors || 0,
         unreadMessages: unreadMessagesRow?.unreadMessages || 0,
         unreadNotifications: notificationStats.unreadNotifications || 0,
+        defaultCurrency,
+        revenueByCurrency,
       },
       latestSubmissions,
       recentActivity,
+      recentFeedback,
     });
   });
 
@@ -521,16 +586,38 @@ export function createAdminWorkspaceRouter(): Router {
   router.get('/clients', (req: AuthenticatedAdminRequest, res: Response) => {
     const db = getDb();
     const q = sanitizeSingleLine(req.query.q, 120).toLowerCase();
+    const statusFilter = sanitizeSingleLine(req.query.status, 30).toUpperCase();
 
-    const whereSql = q
-      ? `WHERE LOWER(c.full_name) LIKE ? OR LOWER(c.email) LIKE ? OR LOWER(COALESCE(c.company, '')) LIKE ? OR LOWER(COALESCE(c.phone, '')) LIKE ?`
-      : '';
-    const params = q ? [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`] : [];
+    const conditions: string[] = [];
+    const params: string[] = [];
+
+    if (q) {
+      conditions.push(
+        `(LOWER(c.full_name) LIKE ? OR LOWER(c.email) LIKE ? OR LOWER(COALESCE(c.company, '')) LIKE ? OR LOWER(COALESCE(c.phone, '')) LIKE ?)`
+      );
+      const pattern = `%${q}%`;
+      params.push(pattern, pattern, pattern, pattern);
+    }
+
+    if (
+      statusFilter &&
+      statusFilter !== 'ALL' &&
+      VALID_CLIENT_STATUS_SET.has(statusFilter)
+    ) {
+      conditions.push("UPPER(COALESCE(c.status, 'LEAD')) = ?");
+      params.push(statusFilter);
+    }
+
+    const whereSql =
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const clients = db
       .prepare(
         `SELECT
-           c.id, c.full_name, c.email, c.phone, c.company, c.notes, c.created_at, c.updated_at,
+           c.id, c.full_name, c.email, c.phone, c.secondary_contact, c.company,
+           UPPER(COALESCE(c.status, 'LEAD')) AS status,
+           c.project_requirements, c.communication_notes, c.notes,
+           c.created_at, c.updated_at,
            COUNT(DISTINCT e.id) AS total_enquiries,
            MIN(e.submitted_at) AS first_enquiry_date,
            MAX(e.submitted_at) AS last_enquiry_date,
@@ -557,6 +644,106 @@ export function createAdminWorkspaceRouter(): Router {
     res.json({clients});
   });
 
+  router.post('/clients', (req: AuthenticatedAdminRequest, res: Response) => {
+    const db = getDb();
+    const body = (req.body ?? {}) as {
+      fullName?: unknown;
+      email?: unknown;
+      phone?: unknown;
+      secondaryContact?: unknown;
+      company?: unknown;
+      status?: unknown;
+      projectRequirements?: unknown;
+      communicationNotes?: unknown;
+      notes?: unknown;
+    };
+
+    const fullName = sanitizeSingleLine(body.fullName, 120);
+    if (fullName.length < 2) {
+      res
+        .status(400)
+        .json({error: 'Client name must be at least 2 characters.'});
+      return;
+    }
+
+    const email = sanitizeSingleLine(body.email, 160).toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email)) {
+      res.status(400).json({error: 'Please provide a valid email address.'});
+      return;
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM clients WHERE LOWER(email) = LOWER(?)')
+      .get(email) as {id: string} | undefined;
+    if (existing) {
+      res.status(409).json({
+        error: 'A client profile with this email address already exists.',
+      });
+      return;
+    }
+
+    const phone = sanitizeSingleLine(body.phone, 40) || null;
+    const secondaryContact =
+      sanitizeSingleLine(body.secondaryContact, 120) || null;
+    const company = sanitizeSingleLine(body.company, 160) || null;
+    const rawStatus = sanitizeSingleLine(body.status, 30).toUpperCase() || 'LEAD';
+    const status = VALID_CLIENT_STATUS_SET.has(rawStatus) ? rawStatus : 'LEAD';
+    const projectRequirements =
+      sanitizeMultiline(body.projectRequirements, 3000) || null;
+    const communicationNotes =
+      sanitizeMultiline(body.communicationNotes, 3000) || null;
+    const notes = sanitizeMultiline(body.notes, 2000) || null;
+
+    const nowIso = new Date().toISOString();
+    const clientId = `cli_${crypto.randomUUID()}`;
+
+    db.prepare(
+      `INSERT INTO clients (
+         id, full_name, email, phone, secondary_contact, company,
+         status, project_requirements, communication_notes, notes,
+         created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      clientId,
+      fullName,
+      email,
+      phone,
+      secondaryContact,
+      company,
+      status,
+      projectRequirements,
+      communicationNotes,
+      notes,
+      nowIso,
+      nowIso
+    );
+
+    db.prepare(
+      `INSERT INTO admin_audit_logs (id, admin_id, action, ip_address, metadata_json, created_at)
+       VALUES (?, ?, 'client.created', ?, ?, ?)`
+    ).run(
+      `aud_${crypto.randomUUID()}`,
+      req.admin?.id ?? null,
+      sanitizeSingleLine(req.ip || '', 80),
+      JSON.stringify({clientId, email, status}),
+      nowIso
+    );
+
+    const created = db
+      .prepare(
+        `SELECT id, full_name, email, phone, secondary_contact, company,
+                UPPER(COALESCE(status, 'LEAD')) AS status,
+                project_requirements, communication_notes, notes,
+                created_at, updated_at
+         FROM clients WHERE id = ?`
+      )
+      .get(clientId);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({client: created});
+  });
+
   router.get('/clients/:id', (req: AuthenticatedAdminRequest, res: Response) => {
     const db = getDb();
     const id = sanitizeSingleLine(req.params.id, 80);
@@ -564,7 +751,10 @@ export function createAdminWorkspaceRouter(): Router {
     const client = db
       .prepare(
         `SELECT
-           c.id, c.full_name, c.email, c.phone, c.company, c.notes, c.created_at, c.updated_at,
+           c.id, c.full_name, c.email, c.phone, c.secondary_contact, c.company,
+           UPPER(COALESCE(c.status, 'LEAD')) AS status,
+           c.project_requirements, c.communication_notes, c.notes,
+           c.created_at, c.updated_at,
            MIN(e.submitted_at) AS first_enquiry_date,
            COUNT(DISTINCT e.id) AS total_enquiries,
            CASE
@@ -612,7 +802,7 @@ export function createAdminWorkspaceRouter(): Router {
       .prepare(
         `SELECT
            id, project_ref, title, UPPER(status) AS status, progress_percent,
-           deadline, budget_minor, currency, created_at
+           deadline, completed_at, budget_minor, currency, created_at
          FROM projects
          WHERE client_id = ?
          ORDER BY updated_at DESC`
@@ -638,13 +828,19 @@ export function createAdminWorkspaceRouter(): Router {
       const body = (req.body ?? {}) as {
         fullName?: unknown;
         phone?: unknown;
+        secondaryContact?: unknown;
         company?: unknown;
+        status?: unknown;
+        projectRequirements?: unknown;
+        communicationNotes?: unknown;
         notes?: unknown;
       };
 
       const existing = db
-        .prepare('SELECT id FROM clients WHERE id = ?')
-        .get(id) as {id: string} | undefined;
+        .prepare(
+          "SELECT id, UPPER(COALESCE(status, 'LEAD')) AS status FROM clients WHERE id = ?"
+        )
+        .get(id) as {id: string; status: string} | undefined;
 
       if (!existing) {
         res.status(404).json({error: 'Client not found.'});
@@ -658,19 +854,58 @@ export function createAdminWorkspaceRouter(): Router {
       }
 
       const phone = sanitizeSingleLine(body.phone, 40) || null;
+      const secondaryContact =
+        body.secondaryContact !== undefined
+          ? sanitizeSingleLine(body.secondaryContact, 120) || null
+          : undefined;
       const company = sanitizeSingleLine(body.company, 160) || null;
+      const requestedStatus = sanitizeSingleLine(body.status, 30).toUpperCase();
+      const nextStatus = VALID_CLIENT_STATUS_SET.has(requestedStatus)
+        ? requestedStatus
+        : existing.status;
+      const projectRequirements =
+        body.projectRequirements !== undefined
+          ? sanitizeMultiline(body.projectRequirements, 3000) || null
+          : undefined;
+      const communicationNotes =
+        body.communicationNotes !== undefined
+          ? sanitizeMultiline(body.communicationNotes, 3000) || null
+          : undefined;
       const notes = sanitizeMultiline(body.notes, 2000) || null;
       const nowIso = new Date().toISOString();
 
       db.prepare(
         `UPDATE clients
-         SET full_name = ?, phone = ?, company = ?, notes = ?, updated_at = ?
+         SET full_name = ?,
+             phone = ?,
+             secondary_contact = COALESCE(?, secondary_contact),
+             company = ?,
+             status = ?,
+             project_requirements = COALESCE(?, project_requirements),
+             communication_notes = COALESCE(?, communication_notes),
+             notes = ?,
+             updated_at = ?
          WHERE id = ?`
-      ).run(fullName, phone, company, notes, nowIso, existing.id);
+      ).run(
+        fullName,
+        phone,
+        secondaryContact === undefined ? null : secondaryContact,
+        company,
+        nextStatus,
+        projectRequirements === undefined ? null : projectRequirements,
+        communicationNotes === undefined ? null : communicationNotes,
+        notes,
+        nowIso,
+        existing.id
+      );
 
       const updated = db
         .prepare(
-          'SELECT id, full_name, email, phone, company, notes, created_at, updated_at FROM clients WHERE id = ?'
+          `SELECT id, full_name, email, phone, secondary_contact, company,
+                  UPPER(COALESCE(status, 'LEAD')) AS status,
+                  project_requirements, communication_notes, notes,
+                  created_at, updated_at
+           FROM clients WHERE id = ?`
         )
         .get(existing.id);
 
@@ -680,7 +915,7 @@ export function createAdminWorkspaceRouter(): Router {
   );
 
   // ===========================================================================
-  // D. NOTIFICATION CENTRE
+  // D. NOTIFICATION CENTRE (launch/timer notifications excluded from active UI)
   // ===========================================================================
   router.get(
     '/notifications',
@@ -692,6 +927,7 @@ export function createAdminWorkspaceRouter(): Router {
           `SELECT id, type, title, message, entity_type, entity_id, is_read, created_at
            FROM notifications
            WHERE recipient_type = 'admin'
+             AND LOWER(COALESCE(type, '')) NOT LIKE 'launch%'
            ORDER BY created_at DESC
            LIMIT 100`
         )
@@ -699,7 +935,11 @@ export function createAdminWorkspaceRouter(): Router {
 
       const unreadRow = db
         .prepare(
-          "SELECT COUNT(*) AS unreadCount FROM notifications WHERE recipient_type = 'admin' AND is_read = 0"
+          `SELECT COUNT(*) AS unreadCount
+           FROM notifications
+           WHERE recipient_type = 'admin'
+             AND is_read = 0
+             AND LOWER(COALESCE(type, '')) NOT LIKE 'launch%'`
         )
         .get() as {unreadCount: number};
 

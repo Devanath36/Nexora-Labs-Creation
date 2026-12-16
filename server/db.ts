@@ -778,6 +778,126 @@ const MIGRATIONS: MigrationDefinition[] = [
       `);
     },
   },
+  {
+    version: 10,
+    name: '010_business_management_suite',
+    migrate: (db) => {
+      // 1. Expand clients with status, contact, requirements & communication notes
+      addColumnIfMissing(db, 'clients', 'status', "TEXT NOT NULL DEFAULT 'LEAD'");
+      addColumnIfMissing(db, 'clients', 'secondary_contact', 'TEXT');
+      addColumnIfMissing(db, 'clients', 'project_requirements', 'TEXT');
+      addColumnIfMissing(db, 'clients', 'communication_notes', 'TEXT');
+
+      // 2. Expand projects with requirements and technologies
+      addColumnIfMissing(db, 'projects', 'requirements', 'TEXT');
+      addColumnIfMissing(db, 'projects', 'technologies', 'TEXT');
+
+      db.exec(`
+        -- 3. Privacy-safe first-party website analytics events
+        CREATE TABLE IF NOT EXISTS site_analytics_events (
+          id TEXT PRIMARY KEY,
+          visitor_hash TEXT NOT NULL,
+          session_id TEXT NOT NULL,
+          event_type TEXT NOT NULL DEFAULT 'pageview',
+          path TEXT NOT NULL,
+          page_title TEXT,
+          referrer_host TEXT,
+          traffic_source TEXT NOT NULL DEFAULT 'Direct',
+          utm_source TEXT,
+          utm_medium TEXT,
+          device_type TEXT,
+          duration_ms INTEGER NOT NULL DEFAULT 0,
+          is_returning INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_analytics_created_at ON site_analytics_events(created_at);
+        CREATE INDEX IF NOT EXISTS idx_analytics_visitor_hash ON site_analytics_events(visitor_hash, created_at);
+        CREATE INDEX IF NOT EXISTS idx_analytics_session_id ON site_analytics_events(session_id);
+        CREATE INDEX IF NOT EXISTS idx_analytics_path ON site_analytics_events(path);
+        CREATE INDEX IF NOT EXISTS idx_analytics_source ON site_analytics_events(traffic_source);
+
+        -- 4. Revenue, Invoices & Payment Tracking (strictly separates quotes/pending from received payments)
+        CREATE TABLE IF NOT EXISTS project_invoices (
+          id TEXT PRIMARY KEY,
+          invoice_number TEXT NOT NULL UNIQUE,
+          project_id TEXT UNIQUE,
+          client_id TEXT,
+          quotation_id TEXT,
+          project_name_snapshot TEXT NOT NULL,
+          client_name_snapshot TEXT NOT NULL,
+          currency TEXT NOT NULL DEFAULT 'INR',
+          quoted_amount_minor INTEGER NOT NULL DEFAULT 0,
+          agreed_amount_minor INTEGER NOT NULL DEFAULT 0,
+          advance_amount_minor INTEGER NOT NULL DEFAULT 0,
+          received_amount_minor INTEGER NOT NULL DEFAULT 0,
+          invoice_status TEXT NOT NULL DEFAULT 'DRAFT',
+          issued_at TEXT,
+          due_date TEXT,
+          paid_at TEXT,
+          notes TEXT,
+          created_by_admin_id TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+          FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,
+          FOREIGN KEY (quotation_id) REFERENCES quotations(id) ON DELETE SET NULL,
+          FOREIGN KEY (created_by_admin_id) REFERENCES admins(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_project_invoices_status ON project_invoices(invoice_status);
+        CREATE INDEX IF NOT EXISTS idx_project_invoices_project ON project_invoices(project_id);
+        CREATE INDEX IF NOT EXISTS idx_project_invoices_client ON project_invoices(client_id);
+
+        CREATE TABLE IF NOT EXISTS invoice_sequences (
+          year INTEGER PRIMARY KEY,
+          last_seq INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS payment_transactions (
+          id TEXT PRIMARY KEY,
+          invoice_id TEXT NOT NULL,
+          project_id TEXT,
+          client_id TEXT,
+          payment_type TEXT NOT NULL DEFAULT 'PARTIAL',
+          amount_minor INTEGER NOT NULL,
+          currency TEXT NOT NULL DEFAULT 'INR',
+          payment_method TEXT,
+          reference_code TEXT,
+          payment_date TEXT NOT NULL,
+          notes TEXT,
+          recorded_by_admin_id TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (invoice_id) REFERENCES project_invoices(id) ON DELETE CASCADE,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+          FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,
+          FOREIGN KEY (recorded_by_admin_id) REFERENCES admins(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_payment_transactions_invoice ON payment_transactions(invoice_id, payment_date);
+        CREATE INDEX IF NOT EXISTS idx_payment_transactions_project ON payment_transactions(project_id);
+
+        -- 5. Client Reviews and Testimonials
+        CREATE TABLE IF NOT EXISTS client_reviews (
+          id TEXT PRIMARY KEY,
+          client_id TEXT,
+          project_id TEXT,
+          client_name TEXT NOT NULL,
+          project_name TEXT NOT NULL,
+          rating INTEGER NOT NULL,
+          feedback_text TEXT NOT NULL,
+          review_date TEXT NOT NULL,
+          permission_to_publish INTEGER NOT NULL DEFAULT 0,
+          publication_status TEXT NOT NULL DEFAULT 'DRAFT',
+          published_at TEXT,
+          created_by_admin_id TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+          FOREIGN KEY (created_by_admin_id) REFERENCES admins(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_client_reviews_status ON client_reviews(publication_status, permission_to_publish, review_date);
+      `);
+    },
+  },
 ];
 
 function resolveConfiguredDbPath(): string {

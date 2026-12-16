@@ -98,6 +98,8 @@ export function AdminProjectsView({
   const [createTitle, setCreateTitle] = useState('');
   const [createDescription, setCreateDescription] = useState('');
   const [createScope, setCreateScope] = useState('');
+  const [createRequirements, setCreateRequirements] = useState('');
+  const [createTechnologies, setCreateTechnologies] = useState('');
   const [createStartDate, setCreateStartDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
@@ -106,7 +108,7 @@ export function AdminProjectsView({
   const [createCurrency, setCreateCurrency] = useState<
     'INR' | 'USD' | 'EUR' | 'GBP'
   >(defaultCurrency);
-  const [createStatus, setCreateStatus] = useState<ProjectStatus>('NOT_STARTED');
+  const [createStatus, setCreateStatus] = useState<ProjectStatus>('NEW_ENQUIRY');
   const [initialMilestoneTitle, setInitialMilestoneTitle] = useState('');
   const [initialMilestoneDue, setInitialMilestoneDue] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -134,9 +136,14 @@ export function AdminProjectsView({
 
   // Edit project metadata state
   const [editTitle, setEditTitle] = useState('');
-  const [editStatus, setEditStatus] = useState<ProjectStatus>('NOT_STARTED');
+  const [editDescription, setEditDescription] = useState('');
+  const [editRequirements, setEditRequirements] = useState('');
+  const [editTechnologies, setEditTechnologies] = useState('');
+  const [editBudget, setEditBudget] = useState('');
+  const [editStatus, setEditStatus] = useState<ProjectStatus>('NEW_ENQUIRY');
   const [editStartDate, setEditStartDate] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
+  const [editCompletedAt, setEditCompletedAt] = useState('');
   const [editDeliveryNotes, setEditDeliveryNotes] = useState('');
   const [editInternalNotes, setEditInternalNotes] = useState('');
   const [isSavingProject, setIsSavingProject] = useState(false);
@@ -207,9 +214,18 @@ export function AdminProjectsView({
       setActivityLogs(res.activityLogs);
 
       setEditTitle(res.project.title);
+      setEditDescription(res.project.description || '');
+      setEditRequirements(res.project.requirements || res.project.scope || '');
+      setEditTechnologies(res.project.technologies || '');
+      setEditBudget(
+        res.project.budget_minor ? String(res.project.budget_minor / 100) : ''
+      );
       setEditStatus(res.project.status);
       setEditStartDate(res.project.start_date || '');
       setEditDeadline(res.project.deadline || '');
+      setEditCompletedAt(
+        res.project.completed_at ? res.project.completed_at.slice(0, 10) : ''
+      );
       setEditDeliveryNotes(res.project.delivery_notes || '');
       setEditInternalNotes(res.project.internal_notes || '');
     } catch (err) {
@@ -258,6 +274,8 @@ export function AdminProjectsView({
         title: createTitle.trim(),
         description: createDescription.trim() || undefined,
         scope: createScope.trim() || undefined,
+        requirements: createRequirements.trim() || undefined,
+        technologies: createTechnologies.trim() || undefined,
         startDate: createStartDate || undefined,
         deadline: createDeadline || undefined,
         budget: createBudget ? Number(createBudget) : undefined,
@@ -278,6 +296,8 @@ export function AdminProjectsView({
       setCreateTitle('');
       setCreateDescription('');
       setCreateScope('');
+      setCreateRequirements('');
+      setCreateTechnologies('');
       setCreateDeadline('');
       setCreateBudget('');
       setInitialMilestoneTitle('');
@@ -303,9 +323,14 @@ export function AdminProjectsView({
     try {
       await adminWorkspaceService.updateProject(detailProject.id, {
         title: editTitle.trim(),
+        description: editDescription.trim(),
+        requirements: editRequirements.trim(),
+        technologies: editTechnologies.trim(),
+        budget: editBudget !== '' ? Number(editBudget) : undefined,
         status: editStatus,
         startDate: editStartDate || undefined,
         deadline: editDeadline || undefined,
+        completedAt: editCompletedAt || undefined,
         deliveryNotes: editDeliveryNotes,
         internalNotes: editInternalNotes,
       });
@@ -726,25 +751,49 @@ export function AdminProjectsView({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-warm-white">
-                Description
+                Project Description
               </label>
               <textarea
                 rows={2}
                 value={createDescription}
                 onChange={(e) => setCreateDescription(e.target.value)}
-                placeholder="Brief client-facing overview..."
+                placeholder="High-level summary and goals..."
                 className={inputClass}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-warm-white">
-                Project Scope
+                Requirements & Deliverables
               </label>
               <textarea
                 rows={2}
+                value={createRequirements}
+                onChange={(e) => setCreateRequirements(e.target.value)}
+                placeholder="Key functional requirements and acceptance criteria..."
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-warm-white">
+                Technologies (Comma-Separated)
+              </label>
+              <input
+                type="text"
+                value={createTechnologies}
+                onChange={(e) => setCreateTechnologies(e.target.value)}
+                placeholder="React, TypeScript, Node.js, PostgreSQL"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-warm-white">
+                Technical Scope Summary
+              </label>
+              <input
+                type="text"
                 value={createScope}
                 onChange={(e) => setCreateScope(e.target.value)}
-                placeholder="Deliverables and technical scope..."
+                placeholder="Architecture & deployment scope..."
                 className={inputClass}
               />
             </div>
@@ -892,7 +941,28 @@ export function AdminProjectsView({
                       <p className="mt-1 text-xs text-soft-grey">
                         {p.client_name || 'Client'}
                         {p.quote_number ? ` · ${p.quote_number}` : ''}
+                        {p.budget_minor > 0
+                          ? ` · ${formatMoneyMinor(p.budget_minor, p.currency)}`
+                          : ''}
                       </p>
+
+                      {p.technologies && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {p.technologies
+                            .split(',')
+                            .map((t) => t.trim())
+                            .filter(Boolean)
+                            .slice(0, 4)
+                            .map((tech) => (
+                              <span
+                                key={tech}
+                                className="rounded border border-border-grey bg-obsidian px-1.5 py-0.5 font-mono text-[9px] text-soft-grey"
+                              >
+                                {tech}
+                              </span>
+                            ))}
+                        </div>
+                      )}
 
                       {/* Progress bar */}
                       <div className="mt-2.5">
@@ -1064,7 +1134,7 @@ export function AdminProjectsView({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-[11px] text-soft-grey">
-                      Title
+                      Project Name
                     </label>
                     <input
                       type="text"
@@ -1085,6 +1155,13 @@ export function AdminProjectsView({
                       }
                       className={inputClass}
                     >
+                      {!PROJECT_STATUSES.includes(
+                        editStatus as (typeof PROJECT_STATUSES)[number]
+                      ) && (
+                        <option value={editStatus}>
+                          {formatStatusLabel(editStatus)}
+                        </option>
+                      )}
                       {PROJECT_STATUSES.map((s) => (
                         <option key={s} value={s}>
                           {formatStatusLabel(s)}
@@ -1094,23 +1171,85 @@ export function AdminProjectsView({
                   </div>
                   <div>
                     <label className="block text-[11px] text-soft-grey">
-                      Start Date
+                      Agreed Price ({detailProject.currency})
                     </label>
                     <input
-                      type="date"
-                      value={editStartDate}
-                      onChange={(e) => setEditStartDate(e.target.value)}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editBudget}
+                      onChange={(e) => setEditBudget(e.target.value)}
                       className={inputClass}
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] text-soft-grey">
-                      Expected Completion Date
+                      Technologies (Comma-Separated)
                     </label>
                     <input
-                      type="date"
-                      value={editDeadline}
-                      onChange={(e) => setEditDeadline(e.target.value)}
+                      type="text"
+                      value={editTechnologies}
+                      onChange={(e) => setEditTechnologies(e.target.value)}
+                      placeholder="React, TypeScript, Node.js, SQLite"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                    <div>
+                      <label className="block text-[11px] text-soft-grey">
+                        Start Date
+                      </label>
+                      <input
+                        type="date"
+                        value={editStartDate}
+                        onChange={(e) => setEditStartDate(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-soft-grey">
+                        Delivery Deadline
+                      </label>
+                      <input
+                        type="date"
+                        value={editDeadline}
+                        onChange={(e) => setEditDeadline(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-soft-grey">
+                        Completion Date
+                      </label>
+                      <input
+                        type="date"
+                        value={editCompletedAt}
+                        onChange={(e) => setEditCompletedAt(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-soft-grey">
+                      Project Description
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      placeholder="Project overview..."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-soft-grey">
+                      Requirements
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editRequirements}
+                      onChange={(e) => setEditRequirements(e.target.value)}
+                      placeholder="Detailed client requirements..."
                       className={inputClass}
                     />
                   </div>

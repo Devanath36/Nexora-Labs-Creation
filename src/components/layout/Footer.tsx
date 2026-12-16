@@ -1,5 +1,4 @@
 import {ArrowUpRight, MessageCircle} from 'lucide-react';
-import {OFFICIAL_LAUNCH_CONFIG} from '../../config/launchConfig';
 import {
   BRAND_INFO,
   OWNER_CONTACT_CONFIG,
@@ -63,12 +62,6 @@ export function Footer({onNavigate}: FooterProps) {
             </p>
             <p className="mt-5 text-xs font-medium text-warm-white/80">
               {BRAND_INFO.affiliation} · Independent Studio Entity
-            </p>
-            <p className="mt-2 font-mono text-[11px] text-gold-champagne">
-              {OFFICIAL_LAUNCH_CONFIG.launchType}:{' '}
-              {OFFICIAL_LAUNCH_CONFIG.launchDateDisplay} ·{' '}
-              {OFFICIAL_LAUNCH_CONFIG.launchTimeDisplay}{' '}
-              {OFFICIAL_LAUNCH_CONFIG.timezoneAbbreviation}
             </p>
           </div>
 

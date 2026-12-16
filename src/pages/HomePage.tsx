@@ -33,7 +33,6 @@ import type {
 import {AmbientBackground} from '../components/common/AmbientBackground';
 import {BrandSymbol} from '../components/common/BrandLogo';
 import {CtaBanner} from '../components/common/CtaBanner';
-import {LaunchCountdownSection} from '../components/common/LaunchCountdownSection';
 import {ScrollReveal} from '../components/common/ScrollExperience';
 import {SectionHeader} from '../components/common/SectionHeader';
 import {ServiceIcon} from '../components/common/ServiceIcon';
@@ -200,7 +199,7 @@ export function HomePage({onNavigate, currencyState}: HomePageProps) {
           {/* Subtle Animated Scroll Indicator */}
           <div className="mt-10 flex items-center justify-center">
             <a
-              href="#launch-announcement"
+              href="#studio-introduction"
               className="group inline-flex flex-col items-center gap-2 text-[11px] font-mono tracking-widest text-soft-grey transition-colors hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
             >
               <span>SCROLL TO EXPLORE</span>
@@ -214,9 +213,6 @@ export function HomePage({onNavigate, currencyState}: HomePageProps) {
           </div>
         </div>
       </section>
-
-      {/* Official Launch Announcement & Live IST Countdown */}
-      <LaunchCountdownSection onNavigate={onNavigate} />
 
       {/* 2. Studio Introduction (Image-Free Architectural Layout) */}
       <section

@@ -25,14 +25,21 @@ export function normalizeOrigin(raw: string | undefined): string | null {
   }
 }
 
+const PRODUCTION_VERCEL_ORIGIN = 'https://nexoracreation.vercel.app';
+
 export function getConfiguredAllowedOrigins(): Set<string> {
-  const allowed = new Set<string>();
+  const allowed = new Set<string>([PRODUCTION_VERCEL_ORIGIN]);
   const rawList = stripQuotes(process.env.ALLOWED_ORIGINS);
   if (rawList) {
     for (const part of rawList.split(',')) {
       const normalized = normalizeOrigin(part);
       if (normalized) allowed.add(normalized);
     }
+  }
+  const frontendUrl = stripQuotes(process.env.FRONTEND_URL);
+  if (frontendUrl) {
+    const normalized = normalizeOrigin(frontendUrl);
+    if (normalized) allowed.add(normalized);
   }
   const appUrl = stripQuotes(process.env.APP_URL);
   if (appUrl && appUrl !== 'MY_APP_URL') {
@@ -42,6 +49,20 @@ export function getConfiguredAllowedOrigins(): Set<string> {
   return allowed;
 }
 
+function resolveRequestHost(req: Request): string | undefined {
+  const xForwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
+  if (xForwardedHost) return xForwardedHost;
+
+  const forwarded = req.get('forwarded');
+  if (forwarded) {
+    const match = forwarded.match(/(?:^|[;,\s])host=(?:"([^"]+)"|([^;,\s]+))/i);
+    const forwardedHost = (match?.[1] || match?.[2] || '').trim();
+    if (forwardedHost) return forwardedHost;
+  }
+
+  return req.get('host')?.trim() || undefined;
+}
+
 export function isAllowedRequestOrigin(
   req: Request,
   originHeader: string | undefined
@@ -49,7 +70,7 @@ export function isAllowedRequestOrigin(
   const normalizedOrigin = normalizeOrigin(originHeader);
   if (!normalizedOrigin) return false;
 
-  const host = req.get('x-forwarded-host')?.split(',')[0].trim() || req.get('host');
+  const host = resolveRequestHost(req);
   if (host) {
     try {
       if (new URL(normalizedOrigin).host.toLowerCase() === host.toLowerCase()) {
@@ -66,7 +87,7 @@ export function isAllowedRequestOrigin(
 export function isTrustedSameOrConfiguredOrigin(req: Request): boolean {
   const origin = req.get('origin');
   const referer = req.get('referer');
-  const host = req.get('x-forwarded-host')?.split(',')[0].trim() || req.get('host');
+  const host = resolveRequestHost(req);
 
   if (origin) {
     return isAllowedRequestOrigin(req, origin);

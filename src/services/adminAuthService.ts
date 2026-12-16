@@ -48,11 +48,43 @@ export function getAdminCsrfToken(): string | null {
 }
 
 async function parseApiJson<T>(res: Response, fallback: string): Promise<T> {
-  const data = (await res.json().catch(() => ({}))) as T & {error?: string};
-  if (!res.ok) {
-    throw new Error(data.error || fallback);
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const data = (await res.json().catch(() => ({}))) as T & {error?: string};
+    if (!res.ok) {
+      throw new Error(data.error || fallback);
+    }
+    return data;
   }
-  return data;
+
+  const text = await res.text().catch(() => '');
+  let parsed: (T & {error?: string}) | null = null;
+  if (text.trim().startsWith('{')) {
+    try {
+      parsed = JSON.parse(text) as T & {error?: string};
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!res.ok) {
+    if (parsed?.error) {
+      throw new Error(parsed.error);
+    }
+    if (res.status === 404) {
+      throw new Error(
+        'Backend authentication endpoint returned 404 (not JSON). Ensure the Express server is deployed and VITE_API_BASE_URL or /api proxy rewrites are configured.'
+      );
+    }
+    throw new Error(fallback);
+  }
+
+  if (!parsed) {
+    throw new Error(
+      'Received an unexpected non-JSON response from the authentication endpoint.'
+    );
+  }
+  return parsed;
 }
 
 export const adminAuthService = {

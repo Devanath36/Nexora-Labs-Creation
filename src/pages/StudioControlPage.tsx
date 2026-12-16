@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {
   AlertCircle,
+  BarChart3,
   Bell,
   CheckCircle2,
   FileSpreadsheet,
@@ -14,8 +15,10 @@ import {
   Menu,
   MessageSquare,
   Settings,
+  Star,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import {BRAND_INFO} from '../data/studioContent';
@@ -31,6 +34,7 @@ import type {PageRoute} from '../types/studio';
 import {AmbientBackground} from '../components/common/AmbientBackground';
 import {BrandLogo} from '../components/common/BrandLogo';
 import {PasswordInput} from '../components/common/PasswordInput';
+import {AdminAnalyticsView} from '../components/admin/AdminAnalyticsView';
 import {AdminClientsView} from '../components/admin/AdminClientsView';
 import {AdminEnquiriesView} from '../components/admin/AdminEnquiriesView';
 import {
@@ -41,6 +45,8 @@ import {AdminNotificationsView} from '../components/admin/AdminNotificationsView
 import {AdminOverviewView} from '../components/admin/AdminOverviewView';
 import {AdminProjectsView} from '../components/admin/AdminProjectsView';
 import {AdminQuotationsView} from '../components/admin/AdminQuotationsView';
+import {AdminRevenueView} from '../components/admin/AdminRevenueView';
+import {AdminReviewsView} from '../components/admin/AdminReviewsView';
 import {AdminSettingsView} from '../components/admin/AdminSettingsView';
 import {GmailWorkspacePage} from './GmailWorkspacePage';
 
@@ -51,10 +57,13 @@ interface StudioControlPageProps {
 
 type WorkspaceSection =
   | 'overview'
+  | 'analytics'
   | 'enquiries'
   | 'clients'
   | 'quotations'
   | 'projects'
+  | 'revenue'
+  | 'reviews'
   | 'messages'
   | 'notifications'
   | 'settings'
@@ -745,10 +754,13 @@ export function StudioControlPage({
     badge?: number;
   }> = [
     {id: 'overview', label: 'Overview', icon: LayoutDashboard},
+    {id: 'analytics', label: 'Analytics', icon: BarChart3},
     {id: 'enquiries', label: 'Enquiries', icon: Inbox},
     {id: 'clients', label: 'Clients', icon: Users},
     {id: 'quotations', label: 'Quotations', icon: FileSpreadsheet},
     {id: 'projects', label: 'Projects', icon: FolderKanban},
+    {id: 'revenue', label: 'Revenue & Payments', icon: Wallet},
+    {id: 'reviews', label: 'Client Reviews', icon: Star},
     {
       id: 'messages',
       label: 'Messages',
@@ -951,6 +963,8 @@ export function StudioControlPage({
               />
             )}
 
+            {activeSection === 'analytics' && <AdminAnalyticsView />}
+
             {activeSection === 'enquiries' && (
               <AdminEnquiriesView
                 selectedEnquiryId={selectedEnquiryId}
@@ -996,6 +1010,10 @@ export function StudioControlPage({
                 defaultCurrency={defaultCurrency}
               />
             )}
+
+            {activeSection === 'revenue' && <AdminRevenueView />}
+
+            {activeSection === 'reviews' && <AdminReviewsView />}
 
             {activeSection === 'messages' && (
               <AdminMessagesView

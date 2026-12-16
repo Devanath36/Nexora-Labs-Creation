@@ -7,7 +7,11 @@ import {
 } from 'express';
 import {getDb} from './db.ts';
 import {sendAdminPasswordRecoveryEmail} from './emailService.ts';
-import {isTrustedSameOrConfiguredOrigin} from './originSecurity.ts';
+import {
+  isAllowedRequestOrigin,
+  isTrustedSameOrConfiguredOrigin,
+  normalizeOrigin,
+} from './originSecurity.ts';
 
 export interface AuthenticatedAdmin {
   id: string;
@@ -95,8 +99,20 @@ export function validateAdminPasswordStrength(password: string): string | null {
 }
 
 function resolvePublicBaseUrl(req: Request): string {
-  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
-  if (configured) return configured;
+  const configuredFrontend = normalizeOrigin(process.env.FRONTEND_URL);
+  if (configuredFrontend) return configuredFrontend;
+
+  const requestOrigin = req.get('origin');
+  if (requestOrigin && isAllowedRequestOrigin(req, requestOrigin)) {
+    const normalizedOrigin = normalizeOrigin(requestOrigin);
+    if (normalizedOrigin) return normalizedOrigin;
+  }
+
+  const configuredApp = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  if (configuredApp && configuredApp !== 'MY_APP_URL') {
+    return configuredApp;
+  }
+
   const proto =
     req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http';
   const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';

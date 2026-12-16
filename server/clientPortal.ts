@@ -40,12 +40,19 @@ function buildClientTimelineStages(params: {
   milestonesTotal: number;
   milestonesCompleted: number;
 }) {
-  const s = (params.status || 'NOT_STARTED').toUpperCase();
+  const s = (params.status || 'NEW_ENQUIRY').toUpperCase();
   const isCompleted = s === 'COMPLETED';
-  const isReview = s === 'UNDER_REVIEW' || isCompleted;
+  const isReview = s === 'UNDER_REVIEW' || s === 'REVIEW' || isCompleted;
   const isStarted =
     Boolean(params.startedAt) ||
-    ['IN_PROGRESS', 'ON_HOLD', 'UNDER_REVIEW', 'COMPLETED'].includes(s);
+    [
+      'APPROVED',
+      'IN_PROGRESS',
+      'ON_HOLD',
+      'UNDER_REVIEW',
+      'REVIEW',
+      'COMPLETED',
+    ].includes(s);
   const allMilestonesDone =
     params.milestonesTotal > 0 &&
     params.milestonesCompleted === params.milestonesTotal;
@@ -55,14 +62,19 @@ function buildClientTimelineStages(params: {
       key: 'created',
       label: 'Project Created',
       completed: true,
-      active: s === 'NOT_STARTED',
+      active: [
+        'NOT_STARTED',
+        'NEW_ENQUIRY',
+        'REQUIREMENT_DISCUSSION',
+        'PROPOSAL_SENT',
+      ].includes(s),
       timestamp: params.createdAt,
     },
     {
       key: 'started',
       label: 'Project Started',
       completed: isStarted,
-      active: isStarted && s === 'IN_PROGRESS',
+      active: isStarted && (s === 'APPROVED' || s === 'IN_PROGRESS'),
       timestamp: params.startedAt,
     },
     {
@@ -89,7 +101,7 @@ function buildClientTimelineStages(params: {
       key: 'review',
       label: 'Under Review',
       completed: isCompleted,
-      active: s === 'UNDER_REVIEW',
+      active: s === 'UNDER_REVIEW' || s === 'REVIEW',
       timestamp: null,
     },
     {
@@ -118,7 +130,7 @@ export function createClientPortalRouter(): Router {
       .prepare(
         `SELECT
            COUNT(*) AS totalProjects,
-           SUM(CASE WHEN UPPER(status) IN ('IN_PROGRESS', 'UNDER_REVIEW', 'NOT_STARTED', 'ON_HOLD') THEN 1 ELSE 0 END) AS activeProjects,
+           SUM(CASE WHEN UPPER(status) NOT IN ('COMPLETED', 'CANCELLED') THEN 1 ELSE 0 END) AS activeProjects,
            SUM(CASE WHEN UPPER(status) = 'COMPLETED' THEN 1 ELSE 0 END) AS completedProjects
          FROM projects
          WHERE client_id = ?`
