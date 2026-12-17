@@ -7,6 +7,13 @@ function normalizeApiBase(raw: string | undefined): string {
   ) {
     trimmed = trimmed.slice(1, -1).trim();
   }
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === 'undefined' ||
+    trimmed.toLowerCase() === 'null'
+  ) {
+    return '';
+  }
   return trimmed.replace(/\/+$/, '');
 }
 
