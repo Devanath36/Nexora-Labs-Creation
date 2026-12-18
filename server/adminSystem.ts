@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import {Router, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  isSessionSecretConfigured,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {
   createDatabaseBackup,
   getAdminOverviewCounts,
@@ -24,6 +28,7 @@ export function createAdminSystemRouter(): Router {
       counts: getAdminOverviewCounts(),
       backups: listDatabaseBackups(),
       smtpConfigured: isSmtpConfigured(),
+      sessionSecretConfigured: isSessionSecretConfigured(),
     });
   });
 
@@ -81,7 +86,7 @@ export function createAdminSystemRouter(): Router {
          VALUES (?, ?, ?, ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         result.ok ? 'system.smtp_test_sent' : 'system.smtp_test_failed',
         (req.ip || req.socket.remoteAddress || '').slice(0, 80),
         JSON.stringify({
@@ -114,7 +119,7 @@ export function createAdminSystemRouter(): Router {
        VALUES (?, ?, 'system.backup_created', ?, ?, ?)`
     ).run(
       `aud_${crypto.randomUUID()}`,
-      req.admin?.id ?? null,
+      getWritableAdminId(req),
       (req.ip || req.socket.remoteAddress || '').slice(0, 80),
       JSON.stringify({fileName: backup.fileName, sizeBytes: backup.sizeBytes}),
       backup.createdAt

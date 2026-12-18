@@ -714,6 +714,20 @@ export function formatMoneyMinor(minor: number, currency: string): string {
   }
 }
 
+type UnauthorizedHandler = (message: string) => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function registerAdminUnauthorizedHandler(
+  handler: UnauthorizedHandler | null
+): () => void {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) {
+      unauthorizedHandler = null;
+    }
+  };
+}
+
 async function adminRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -734,9 +748,31 @@ async function adminRequest<T>(
     headers,
   });
 
-  const data = (await res.json().catch(() => ({}))) as T & {error?: string};
+  const contentType = res.headers.get('content-type') || '';
+  let data = {} as T & {error?: string};
+  if (contentType.includes('application/json')) {
+    data = (await res.json().catch(() => ({}))) as T & {error?: string};
+  } else {
+    const text = await res.text().catch(() => '');
+    if (text.trim().startsWith('{')) {
+      try {
+        data = JSON.parse(text) as T & {error?: string};
+      } catch {
+        data = {} as T & {error?: string};
+      }
+    }
+  }
+
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status}).`);
+    const errorMessage =
+      data.error ||
+      (res.status === 401
+        ? 'Administrator authentication required.'
+        : `Request failed (${res.status}).`);
+    if (res.status === 401) {
+      unauthorizedHandler?.(errorMessage);
+    }
+    throw new Error(errorMessage);
   }
   return data;
 }
@@ -1152,6 +1188,15 @@ export const adminWorkspaceService = {
       {
         method: 'POST',
         body: JSON.stringify({reason}),
+      }
+    );
+  },
+
+  deleteQuotation(id: string) {
+    return adminRequest<{ok: boolean; deletedId: string}>(
+      `/api/admin/quotations/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
       }
     );
   },

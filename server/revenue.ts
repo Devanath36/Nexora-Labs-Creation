@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import {Router, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {getDb} from './db.ts';
 import {createNotification} from './notificationsHelper.ts';
 
@@ -499,7 +502,7 @@ export function createAdminRevenueRouter(): Router {
         dueDate,
         invoiceStatus === 'PAID' ? nowIso : null,
         notes,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         nowIso,
         nowIso
       );
@@ -523,7 +526,7 @@ export function createAdminRevenueRouter(): Router {
           sanitizeLine(body.referenceCode, 80) || null,
           payDate,
           'Initial advance payment recorded on invoice creation.',
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           nowIso
         );
       }
@@ -533,7 +536,7 @@ export function createAdminRevenueRouter(): Router {
          VALUES (?, ?, 'revenue.invoice_created', ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         sanitizeLine(req.ip || '', 80),
         JSON.stringify({
           invoiceId,
@@ -770,7 +773,7 @@ export function createAdminRevenueRouter(): Router {
           referenceCode,
           paymentDate,
           notes,
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           nowIso
         );
 
@@ -791,7 +794,7 @@ export function createAdminRevenueRouter(): Router {
            VALUES (?, ?, 'revenue.payment_recorded', ?, ?, ?)`
         ).run(
           `aud_${crypto.randomUUID()}`,
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           sanitizeLine(req.ip || '', 80),
           JSON.stringify({
             invoiceId: inv.id,

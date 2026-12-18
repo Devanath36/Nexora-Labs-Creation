@@ -28,6 +28,7 @@ import {
 } from '../services/adminAuthService';
 import {
   adminWorkspaceService,
+  registerAdminUnauthorizedHandler,
   type AdminEnquiryItem,
 } from '../services/adminWorkspaceService';
 import type {PageRoute} from '../types/studio';
@@ -181,6 +182,15 @@ export function StudioControlPage({
   useEffect(() => {
     void initializeAuthGate();
   }, [initializeAuthGate]);
+
+  useEffect(() => {
+    return registerAdminUnauthorizedHandler((message) => {
+      setSession(null);
+      setAuthError(
+        message || 'Administrator authentication required. Please sign in.'
+      );
+    });
+  }, []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;

@@ -49,6 +49,7 @@ import {
   createAdminReviewsRouter,
   createPublicReviewsRouter,
 } from './reviews.ts';
+import {createDhubIntegrationRouter} from './dhubIntegration.ts';
 
 interface EnquiryPayloadBody {
   fullName?: unknown;
@@ -433,6 +434,16 @@ export function createExpressApp(): Express {
     next();
   });
 
+  const captureIntegrationRawBody = (
+    req: Request & {rawBody?: Buffer},
+    _res: Response,
+    buf: Buffer
+  ): void => {
+    if (req.originalUrl.startsWith('/api/integration/')) {
+      req.rawBody = buf;
+    }
+  };
+
   // Allow larger JSON bodies strictly on routes carrying base64 attachments or quotation PDFs
   const quotationPdfLimitMb = Math.min(
     75,
@@ -441,15 +452,24 @@ export function createExpressApp(): Express {
       Math.ceil((Number(process.env.QUOTATION_PDF_MAX_MB ?? 10) || 10) * 1.6) + 2
     )
   );
-  const quotationJsonParser = express.json({limit: `${quotationPdfLimitMb}mb`});
-  const attachmentJsonParser = express.json({limit: '7mb'});
+  const quotationJsonParser = express.json({
+    limit: `${quotationPdfLimitMb}mb`,
+    verify: captureIntegrationRawBody,
+  });
+  const attachmentJsonParser = express.json({
+    limit: '7mb',
+    verify: captureIntegrationRawBody,
+  });
   app.use('/api/admin/quotations', quotationJsonParser);
+  app.use('/api/integration/dhub/modules/quotations', quotationJsonParser);
   app.use('/api/portal/quotations', quotationJsonParser);
   app.use('/api/admin/messages', attachmentJsonParser);
   app.use('/api/admin/enquiries', attachmentJsonParser);
+  app.use('/api/integration/dhub/modules/messages', attachmentJsonParser);
+  app.use('/api/integration/dhub/modules/enquiries', attachmentJsonParser);
   app.use('/api/portal/messages', attachmentJsonParser);
   app.use('/api/portal/enquiries', attachmentJsonParser);
-  app.use(express.json({limit: '32kb'}));
+  app.use(express.json({limit: '32kb', verify: captureIntegrationRawBody}));
 
   app.get('/api/health', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -599,6 +619,7 @@ export function createExpressApp(): Express {
     requireCsrf,
     createGmailRouter()
   );
+  app.use('/api/integration/dhub', createDhubIntegrationRouter());
 
   // Ensure unmatched /api/* routes return JSON instead of SPA HTML
   app.use('/api', (_req: Request, res: Response) => {

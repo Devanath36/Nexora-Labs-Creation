@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import {Router, type Request, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {getDb} from './db.ts';
 
 export const REVIEW_PUBLICATION_STATUSES = [
@@ -223,7 +226,7 @@ export function createAdminReviewsRouter(): Router {
       permissionToPublish ? 1 : 0,
       publicationStatus,
       publicationStatus === 'PUBLISHED' ? nowIso : null,
-      req.admin?.id ?? null,
+      getWritableAdminId(req),
       nowIso,
       nowIso
     );

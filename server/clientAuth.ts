@@ -11,7 +11,10 @@ import {
   sendClientInviteEmail,
   sendClientPasswordResetEmail,
 } from './emailService.ts';
-import {isTrustedSameOrConfiguredOrigin} from './originSecurity.ts';
+import {
+  isTrustedSameOrConfiguredOrigin,
+  resolvePublicBaseUrl,
+} from './originSecurity.ts';
 
 export interface AuthenticatedClient {
   accountId: string;
@@ -237,12 +240,7 @@ function getClientIp(req: Request): string {
 }
 
 function resolveClientOrigin(req: Request): string {
-  const configured = process.env.APP_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  const proto =
-    req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http';
-  const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
-  return `${proto}://${host}`;
+  return resolvePublicBaseUrl(req);
 }
 
 function createClientSession(

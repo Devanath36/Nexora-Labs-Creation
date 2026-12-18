@@ -44,7 +44,13 @@ function parseCookies(req: Request): Record<string, string> {
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) map[key] = decodeURIComponent(val);
+    if (key) {
+      try {
+        map[key] = decodeURIComponent(val);
+      } catch {
+        map[key] = val;
+      }
+    }
   }
   return map;
 }

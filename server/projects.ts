@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import {Router, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {issueClientPortalInvite} from './clientAuth.ts';
 import {getDb} from './db.ts';
 import {sendProjectNotificationEmail} from './emailService.ts';
@@ -511,7 +514,7 @@ export function createAdminProjectsRouter(): Router {
         defaultDeadline,
         budgetMinor,
         currency,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         ['IN_PROGRESS', 'APPROVED', 'REVIEW', 'UNDER_REVIEW'].includes(status)
           ? nowIso
           : null,
@@ -599,7 +602,7 @@ export function createAdminProjectsRouter(): Router {
          VALUES (?, ?, 'project.created', ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         sanitizeLine(req.ip || '', 80),
         JSON.stringify({projectId, projectRef, clientId: client.id, quotationId}),
         nowIso
@@ -1566,7 +1569,7 @@ export function createAdminClientInviteHandler() {
          VALUES (?, ?, 'client.portal_invited', ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         sanitizeLine(req.ip || '', 80),
         JSON.stringify({clientId, emailSent: invite.emailSent}),
         new Date().toISOString()

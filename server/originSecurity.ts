@@ -25,10 +25,13 @@ export function normalizeOrigin(raw: string | undefined): string | null {
   }
 }
 
-const PRODUCTION_VERCEL_ORIGIN = 'https://nexoracreation.vercel.app';
+const DEFAULT_PRODUCTION_ORIGINS = [
+  'https://nexoracreation.vercel.app',
+  'https://nexora-labs-creation.vercel.app',
+];
 
 export function getConfiguredAllowedOrigins(): Set<string> {
-  const allowed = new Set<string>([PRODUCTION_VERCEL_ORIGIN]);
+  const allowed = new Set<string>(DEFAULT_PRODUCTION_ORIGINS);
   const rawList = stripQuotes(process.env.ALLOWED_ORIGINS);
   if (rawList) {
     for (const part of rawList.split(',')) {
@@ -49,18 +52,47 @@ export function getConfiguredAllowedOrigins(): Set<string> {
   return allowed;
 }
 
+function getConfiguredAllowedHosts(): Set<string> {
+  const hosts = new Set<string>();
+  for (const origin of getConfiguredAllowedOrigins()) {
+    try {
+      hosts.add(new URL(origin).host.toLowerCase());
+    } catch {
+      // ignore malformed origin
+    }
+  }
+  return hosts;
+}
+
+function isTrustedForwardedHost(candidate: string, directHost?: string): boolean {
+  if (!candidate || /[\s/\\@?#]/.test(candidate)) return false;
+  if (process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV)) {
+    return true;
+  }
+  const lower = candidate.toLowerCase();
+  if (directHost && lower === directHost.toLowerCase()) {
+    return true;
+  }
+  return getConfiguredAllowedHosts().has(lower);
+}
+
 function resolveRequestHost(req: Request): string | undefined {
+  const directHost = req.get('host')?.trim() || undefined;
   const xForwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
-  if (xForwardedHost) return xForwardedHost;
+  if (xForwardedHost && isTrustedForwardedHost(xForwardedHost, directHost)) {
+    return xForwardedHost;
+  }
 
   const forwarded = req.get('forwarded');
   if (forwarded) {
     const match = forwarded.match(/(?:^|[;,\s])host=(?:"([^"]+)"|([^;,\s]+))/i);
     const forwardedHost = (match?.[1] || match?.[2] || '').trim();
-    if (forwardedHost) return forwardedHost;
+    if (forwardedHost && isTrustedForwardedHost(forwardedHost, directHost)) {
+      return forwardedHost;
+    }
   }
 
-  return req.get('host')?.trim() || undefined;
+  return directHost;
 }
 
 export function isAllowedRequestOrigin(
@@ -109,4 +141,31 @@ export function isTrustedSameOrConfiguredOrigin(req: Request): boolean {
   }
 
   return Boolean(host);
+}
+
+export function resolvePublicBaseUrl(req: Request): string {
+  const configuredFrontend = stripQuotes(process.env.FRONTEND_URL);
+  const normalizedFrontend = normalizeOrigin(configuredFrontend);
+  if (normalizedFrontend) return normalizedFrontend;
+
+  const requestOrigin = req.get('origin');
+  if (requestOrigin && isAllowedRequestOrigin(req, requestOrigin)) {
+    const normalizedOrigin = normalizeOrigin(requestOrigin);
+    if (normalizedOrigin) return normalizedOrigin;
+  }
+
+  const configuredApp = stripQuotes(process.env.APP_URL);
+  if (configuredApp && configuredApp !== 'MY_APP_URL') {
+    const normalizedApp = normalizeOrigin(configuredApp);
+    if (normalizedApp) return normalizedApp;
+  }
+
+  const rawProto = (
+    req.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+    req.protocol ||
+    'http'
+  ).toLowerCase();
+  const proto = rawProto === 'https' ? 'https' : 'http';
+  const host = resolveRequestHost(req) || 'localhost:3000';
+  return `${proto}://${host}`;
 }

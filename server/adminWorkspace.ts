@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import {Router, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {getDatabaseStatus, getDb} from './db.ts';
 import {isSmtpConfigured} from './emailService.ts';
 import {
@@ -12,6 +15,7 @@ import {
   createNotification,
   syncApproachingTaskDeadlineNotifications,
 } from './notificationsHelper.ts';
+import {resolvePublicBaseUrl} from './originSecurity.ts';
 import {createAdminClientInviteHandler} from './projects.ts';
 import {computeRevenueSummaryByCurrency} from './revenue.ts';
 
@@ -403,14 +407,7 @@ export function createAdminWorkspaceRouter(): Router {
         body?: unknown;
         attachment?: MessageAttachmentInput;
       };
-      const proto =
-        req.get('x-forwarded-proto')?.split(',')[0].trim() ||
-        req.protocol ||
-        'http';
-      const host =
-        req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
-      const portalOrigin =
-        process.env.APP_URL?.trim() || `${proto}://${host}`;
+      const portalOrigin = resolvePublicBaseUrl(req);
 
       const result = createEnquiryReplyMessage({
         enquiryId: enquiry.id,
@@ -483,7 +480,7 @@ export function createAdminWorkspaceRouter(): Router {
           existing.status,
           nextStatus,
           note || null,
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           req.admin?.email ?? null,
           nowIso
         );
@@ -519,7 +516,7 @@ export function createAdminWorkspaceRouter(): Router {
            VALUES (?, ?, 'enquiry.status_updated', ?, ?, ?)`
         ).run(
           `aud_${crypto.randomUUID()}`,
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           sanitizeSingleLine(req.ip || '', 80),
           JSON.stringify({
             enquiryId: existing.id,
@@ -724,7 +721,7 @@ export function createAdminWorkspaceRouter(): Router {
        VALUES (?, ?, 'client.created', ?, ?, ?)`
     ).run(
       `aud_${crypto.randomUUID()}`,
-      req.admin?.id ?? null,
+      getWritableAdminId(req),
       sanitizeSingleLine(req.ip || '', 80),
       JSON.stringify({clientId, email, status}),
       nowIso
@@ -1109,13 +1106,14 @@ export function createAdminWorkspaceRouter(): Router {
             : defaults.notifyQuotationActivity,
       };
 
+      const writableAdminId = getWritableAdminId(req);
       const nowIso = new Date().toISOString();
       db.exec('BEGIN IMMEDIATE');
       try {
-        if (fullName && req.admin?.id) {
+        if (fullName && writableAdminId) {
           db.prepare(
             'UPDATE admins SET full_name = ?, updated_at = ? WHERE id = ?'
-          ).run(fullName, nowIso, req.admin.id);
+          ).run(fullName, nowIso, writableAdminId);
         }
 
         db.prepare(
@@ -1125,7 +1123,7 @@ export function createAdminWorkspaceRouter(): Router {
              value_json = excluded.value_json,
              updated_by_admin_id = excluded.updated_by_admin_id,
              updated_at = excluded.updated_at`
-        ).run(JSON.stringify(nextSettings), req.admin?.id ?? null, nowIso);
+        ).run(JSON.stringify(nextSettings), writableAdminId, nowIso);
 
         db.exec('COMMIT');
       } catch (err) {
@@ -1149,11 +1147,13 @@ export function createAdminWorkspaceRouter(): Router {
     '/settings/sessions/revoke-others',
     (req: AuthenticatedAdminRequest, res: Response) => {
       const db = getDb();
-      const adminId = req.admin?.id ?? '';
+      const adminId = getWritableAdminId(req);
       const currentSessionId = req.adminSession?.id ?? '';
-      const info = db
-        .prepare('DELETE FROM admin_sessions WHERE admin_id = ? AND id != ?')
-        .run(adminId, currentSessionId);
+      const info = adminId
+        ? db
+            .prepare('DELETE FROM admin_sessions WHERE admin_id = ? AND id != ?')
+            .run(adminId, currentSessionId)
+        : {changes: 0};
 
       const revokedCount = Number(info.changes ?? 0);
       db.prepare(
@@ -1200,7 +1200,7 @@ export function createAdminWorkspaceRouter(): Router {
          VALUES (?, ?, 'admin.session_revoked', ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? '',
+        getWritableAdminId(req),
         sanitizeSingleLine(req.ip || req.socket.remoteAddress || '', 80),
         JSON.stringify({sessionId}),
         new Date().toISOString()

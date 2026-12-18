@@ -5,20 +5,30 @@ import {
   type Request,
   type Response,
 } from 'express';
-import {getDb} from './db.ts';
+import {getDb, isServerlessRuntime} from './db.ts';
 import {sendAdminPasswordRecoveryEmail} from './emailService.ts';
 import {
-  isAllowedRequestOrigin,
   isTrustedSameOrConfiguredOrigin,
-  normalizeOrigin,
+  resolvePublicBaseUrl,
 } from './originSecurity.ts';
 
 export interface AuthenticatedAdmin {
   id: string;
+  dbId?: string | null;
   email: string;
   fullName: string;
   role: string;
   passwordChangedAt?: string | null;
+}
+
+export function getWritableAdminId(
+  req: AuthenticatedAdminRequest
+): string | null {
+  if (!req.admin) return null;
+  if (req.admin.dbId !== undefined) {
+    return req.admin.dbId;
+  }
+  return req.admin.id || null;
 }
 
 export interface AdminSessionContext {
@@ -64,6 +74,114 @@ const MAX_FAILED_ATTEMPTS_PER_ACCOUNT = 5;
 const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
 
 const authIpHits = new Map<string, number[]>();
+const revokedServerlessSessionIds = new Set<string>();
+let ephemeralSigningKey: Buffer | null = null;
+
+function getSessionSigningKey(): Buffer {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return crypto.createHash('sha256').update(configured).digest();
+  }
+  if (!ephemeralSigningKey) {
+    ephemeralSigningKey = crypto.randomBytes(32);
+  }
+  return ephemeralSigningKey;
+}
+
+export function isSessionSecretConfigured(): boolean {
+  const configured = process.env.SESSION_SECRET?.trim();
+  return Boolean(configured && configured.length >= 16);
+}
+
+interface SignedAdminTokenPayload {
+  v: 1;
+  sid: string;
+  aid: string;
+  email: string;
+  name: string;
+  role: 'admin';
+  csrf: string;
+  pwdAt: string | null;
+  iat: number;
+  exp: number;
+}
+
+function signAdminSessionToken(payload: SignedAdminTokenPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString(
+    'base64url'
+  );
+  const sig = crypto
+    .createHmac('sha256', getSessionSigningKey())
+    .update(`v1.${encoded}`)
+    .digest('base64url');
+  return `v1.${encoded}.${sig}`;
+}
+
+function verifyAdminSessionToken(
+  rawToken: string
+): SignedAdminTokenPayload | null {
+  if (!rawToken || !rawToken.startsWith('v1.')) return null;
+  const parts = rawToken.split('.');
+  if (parts.length !== 3) return null;
+  const [, encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSigningKey())
+    .update(`v1.${encoded}`)
+    .digest('base64url');
+
+  const expectedBuf = Buffer.from(expectedSig, 'utf-8');
+  const providedBuf = Buffer.from(providedSig, 'utf-8');
+  if (
+    expectedBuf.length !== providedBuf.length ||
+    !crypto.timingSafeEqual(expectedBuf, providedBuf)
+  ) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf-8')
+    ) as Partial<SignedAdminTokenPayload>;
+
+    if (
+      parsed.v !== 1 ||
+      typeof parsed.sid !== 'string' ||
+      !parsed.sid ||
+      typeof parsed.aid !== 'string' ||
+      !parsed.aid ||
+      typeof parsed.email !== 'string' ||
+      !parsed.email ||
+      parsed.role !== 'admin' ||
+      typeof parsed.csrf !== 'string' ||
+      !parsed.csrf ||
+      typeof parsed.iat !== 'number' ||
+      typeof parsed.exp !== 'number' ||
+      parsed.exp <= Date.now()
+    ) {
+      return null;
+    }
+
+    return {
+      v: 1,
+      sid: parsed.sid,
+      aid: parsed.aid,
+      email: parsed.email,
+      name:
+        typeof parsed.name === 'string' && parsed.name
+          ? parsed.name
+          : 'Studio Administrator',
+      role: 'admin',
+      csrf: parsed.csrf,
+      pwdAt: typeof parsed.pwdAt === 'string' ? parsed.pwdAt : null,
+      iat: parsed.iat,
+      exp: parsed.exp,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -98,26 +216,7 @@ export function validateAdminPasswordStrength(password: string): string | null {
   return null;
 }
 
-function resolvePublicBaseUrl(req: Request): string {
-  const configuredFrontend = normalizeOrigin(process.env.FRONTEND_URL);
-  if (configuredFrontend) return configuredFrontend;
-
-  const requestOrigin = req.get('origin');
-  if (requestOrigin && isAllowedRequestOrigin(req, requestOrigin)) {
-    const normalizedOrigin = normalizeOrigin(requestOrigin);
-    if (normalizedOrigin) return normalizedOrigin;
-  }
-
-  const configuredApp = process.env.APP_URL?.trim().replace(/\/+$/, '');
-  if (configuredApp && configuredApp !== 'MY_APP_URL') {
-    return configuredApp;
-  }
-
-  const proto =
-    req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http';
-  const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
-  return `${proto}://${host}`;
-}
+// Uses shared resolvePublicBaseUrl from ./originSecurity.ts
 
 function maskEmail(email: string): string {
   const parts = email.split('@');
@@ -274,7 +373,11 @@ export function seedAdminFromEnvIfConfigured(): boolean {
 
   const db = getDb();
   const now = new Date().toISOString();
-  const adminId = `adm_${crypto.randomUUID()}`;
+  const adminId = `adm_env_${crypto
+    .createHash('sha256')
+    .update(rawEmail)
+    .digest('hex')
+    .slice(0, 24)}`;
   const passwordHash = hashPassword(rawPassword);
 
   db.exec('BEGIN IMMEDIATE');
@@ -309,16 +412,34 @@ export function seedAdminFromEnvIfConfigured(): boolean {
 function createSessionForAdmin(
   req: Request,
   res: Response,
-  adminId: string
+  admin: {
+    id: string;
+    email: string;
+    fullName: string;
+    role?: string;
+    passwordChangedAt?: string | null;
+  }
 ): {csrfToken: string; expiresAt: string} {
   const db = getDb();
-  const rawToken = crypto.randomBytes(32).toString('base64url');
-  const tokenHash = hashToken(rawToken);
   const csrfToken = crypto.randomBytes(32).toString('base64url');
   const nowDate = new Date();
   const nowIso = nowDate.toISOString();
-  const expiresAt = new Date(nowDate.getTime() + SESSION_TTL_MS).toISOString();
+  const expiresMs = nowDate.getTime() + SESSION_TTL_MS;
+  const expiresAt = new Date(expiresMs).toISOString();
   const sessionId = `ses_${crypto.randomUUID()}`;
+  const rawToken = signAdminSessionToken({
+    v: 1,
+    sid: sessionId,
+    aid: admin.id,
+    email: admin.email,
+    name: admin.fullName || 'Studio Administrator',
+    role: 'admin',
+    csrf: csrfToken,
+    pwdAt: admin.passwordChangedAt ?? null,
+    iat: nowDate.getTime(),
+    exp: expiresMs,
+  });
+  const tokenHash = hashToken(rawToken);
   const clientIp = sanitizeText(req.ip || req.socket.remoteAddress || '', 80);
   const userAgent = sanitizeText(req.get('user-agent') || '', 240);
 
@@ -330,7 +451,7 @@ function createSessionForAdmin(
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     sessionId,
-    adminId,
+    admin.id,
     tokenHash,
     csrfToken,
     clientIp,
@@ -376,38 +497,114 @@ export function requireAuth(
     )
     .get(tokenHash) as SessionJoinRow | undefined;
 
-  if (!row) {
-    clearSessionCookie(req, res);
-    res.status(401).json({error: 'Invalid or expired administrator session.'});
-    return;
-  }
-
   const nowIso = new Date().toISOString();
-  if (row.expires_at <= nowIso || row.is_active !== 1) {
-    db.prepare('DELETE FROM admin_sessions WHERE id = ?').run(row.session_id);
-    clearSessionCookie(req, res);
-    res.status(401).json({error: 'Administrator session has expired.'});
+
+  if (row) {
+    if (
+      revokedServerlessSessionIds.has(row.session_id) ||
+      row.expires_at <= nowIso ||
+      row.is_active !== 1 ||
+      row.role !== 'admin'
+    ) {
+      db.prepare('DELETE FROM admin_sessions WHERE id = ?').run(row.session_id);
+      clearSessionCookie(req, res);
+      res.status(401).json({error: 'Administrator session has expired.'});
+      return;
+    }
+
+    db.prepare('UPDATE admin_sessions SET last_seen_at = ? WHERE id = ?').run(
+      nowIso,
+      row.session_id
+    );
+
+    req.admin = {
+      id: row.admin_id,
+      dbId: row.admin_id,
+      email: row.email,
+      fullName: row.full_name,
+      role: row.role,
+      passwordChangedAt: row.password_changed_at ?? null,
+    };
+    req.adminSession = {
+      id: row.session_id,
+      csrfToken: row.csrf_token,
+      expiresAt: row.expires_at,
+    };
+    next();
     return;
   }
 
-  db.prepare('UPDATE admin_sessions SET last_seen_at = ? WHERE id = ?').run(
-    nowIso,
-    row.session_id
-  );
+  // On stateless multi-instance serverless deployments (e.g. Vercel), another
+  // Lambda container will not have this container's local /tmp SQLite session
+  // row. Verify the HMAC-signed session token + local admin state if present.
+  if (isServerlessRuntime()) {
+    const signed = verifyAdminSessionToken(rawToken);
+    if (signed && !revokedServerlessSessionIds.has(signed.sid)) {
+      const adminRow = db
+        .prepare(
+          `SELECT id, email, full_name, role, is_active, password_changed_at
+           FROM admins
+           WHERE id = ? OR LOWER(email) = LOWER(?)
+           LIMIT 1`
+        )
+        .get(signed.aid, signed.email) as
+        | {
+            id: string;
+            email: string;
+            full_name: string;
+            role: string;
+            is_active: number;
+            password_changed_at: string | null;
+          }
+        | undefined;
 
-  req.admin = {
-    id: row.admin_id,
-    email: row.email,
-    fullName: row.full_name,
-    role: row.role,
-    passwordChangedAt: row.password_changed_at ?? null,
-  };
-  req.adminSession = {
-    id: row.session_id,
-    csrfToken: row.csrf_token,
-    expiresAt: row.expires_at,
-  };
-  next();
+      if (adminRow) {
+        const tokenCutoffIso = signed.pwdAt || new Date(signed.iat).toISOString();
+        const passwordInvalidated =
+          Boolean(adminRow.password_changed_at) &&
+          adminRow.password_changed_at! > tokenCutoffIso;
+
+        if (
+          adminRow.is_active !== 1 ||
+          adminRow.role !== 'admin' ||
+          passwordInvalidated
+        ) {
+          clearSessionCookie(req, res);
+          res.status(401).json({error: 'Administrator session has expired.'});
+          return;
+        }
+
+        req.admin = {
+          id: adminRow.id,
+          dbId: adminRow.id,
+          email: adminRow.email,
+          fullName: adminRow.full_name,
+          role: adminRow.role,
+          passwordChangedAt: adminRow.password_changed_at ?? null,
+        };
+      } else {
+        req.admin = {
+          id: signed.aid,
+          dbId: null,
+          email: signed.email,
+          fullName: signed.name,
+          role: signed.role,
+          passwordChangedAt: signed.pwdAt,
+        };
+      }
+
+      req.adminSession = {
+        id: signed.sid,
+        csrfToken: signed.csrf,
+        expiresAt: new Date(signed.exp).toISOString(),
+      };
+      next();
+      return;
+    }
+  }
+
+  clearSessionCookie(req, res);
+  res.status(401).json({error: 'Invalid or expired administrator session.'});
 }
 
 export function requireAdmin(
@@ -558,7 +755,13 @@ export function createAdminAuthRouter(): Router {
       throw err;
     }
 
-    const session = createSessionForAdmin(req, res, adminId);
+    const session = createSessionForAdmin(req, res, {
+      id: adminId,
+      email,
+      fullName,
+      role: 'admin',
+      passwordChangedAt: null,
+    });
     res.setHeader('Cache-Control', 'no-store');
     res.status(201).json({
       admin: {
@@ -683,7 +886,13 @@ export function createAdminAuthRouter(): Router {
       nowIso
     );
 
-    const session = createSessionForAdmin(req, res, admin.id);
+    const session = createSessionForAdmin(req, res, {
+      id: admin.id,
+      email: admin.email,
+      fullName: admin.full_name,
+      role: admin.role,
+      passwordChangedAt: admin.password_changed_at ?? null,
+    });
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       admin: {
@@ -722,17 +931,19 @@ export function createAdminAuthRouter(): Router {
     (req: AuthenticatedAdminRequest, res: Response) => {
       const db = getDb();
       if (req.adminSession?.id) {
+        revokedServerlessSessionIds.add(req.adminSession.id);
         db.prepare('DELETE FROM admin_sessions WHERE id = ?').run(
           req.adminSession.id
         );
       }
+      const writableAdminId = getWritableAdminId(req);
       if (req.admin?.id) {
         db.prepare(
           `INSERT INTO admin_audit_logs (id, admin_id, action, ip_address, metadata_json, created_at)
            VALUES (?, ?, 'admin.logout', ?, NULL, ?)`
         ).run(
           `aud_${crypto.randomUUID()}`,
-          req.admin.id,
+          writableAdminId,
           sanitizeText(req.ip || req.socket.remoteAddress || '', 80),
           new Date().toISOString()
         );
@@ -942,12 +1153,22 @@ export function createAdminAuthRouter(): Router {
       }
 
       const newHash = hashPassword(newPassword);
-      const nextRawToken = crypto.randomBytes(32).toString('base64url');
-      const nextTokenHash = hashToken(nextRawToken);
       const nextCsrfToken = crypto.randomBytes(32).toString('base64url');
-      const nextExpiresAt = new Date(
-        nowDate.getTime() + SESSION_TTL_MS
-      ).toISOString();
+      const nextExpiresMs = nowDate.getTime() + SESSION_TTL_MS;
+      const nextExpiresAt = new Date(nextExpiresMs).toISOString();
+      const nextRawToken = signAdminSessionToken({
+        v: 1,
+        sid: sessionCtx.id,
+        aid: admin.id,
+        email: admin.email,
+        name: admin.full_name,
+        role: 'admin',
+        csrf: nextCsrfToken,
+        pwdAt: nowIso,
+        iat: nowDate.getTime(),
+        exp: nextExpiresMs,
+      });
+      const nextTokenHash = hashToken(nextRawToken);
 
       let revokedOtherSessions = 0;
 

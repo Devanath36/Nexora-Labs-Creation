@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import {Router, type Request, type Response} from 'express';
-import type {AuthenticatedAdminRequest} from './auth.ts';
+import {
+  getWritableAdminId,
+  type AuthenticatedAdminRequest,
+} from './auth.ts';
 import {getDb} from './db.ts';
 import {sendQuotationEmail} from './emailService.ts';
 import {
@@ -10,6 +13,7 @@ import {
   type MessageAttachmentInput,
 } from './messages.ts';
 import {createNotification} from './notificationsHelper.ts';
+import {resolvePublicBaseUrl} from './originSecurity.ts';
 import {
   formatCurrencyMinor,
   generateQuotationPdfBuffer,
@@ -160,7 +164,9 @@ function toSafeNumber(value: unknown, fallback = 0): number {
 export function getStudioContactInfo(): PdfStudioInfo {
   const db = getDb();
   const row = db
-    .prepare("SELECT value_json FROM studio_settings WHERE key = 'studio'")
+    .prepare(
+      "SELECT value_json FROM studio_settings WHERE key IN ('workspace', 'studio') ORDER BY CASE key WHEN 'workspace' THEN 0 ELSE 1 END LIMIT 1"
+    )
     .get() as {value_json: string} | undefined;
   if (row?.value_json) {
     try {
@@ -606,23 +612,7 @@ function buildVersionSnapshot(params: {
   });
 }
 
-function resolvePublicBaseUrl(req: Request): string {
-  const configured = process.env.APP_URL?.trim();
-  if (configured && configured !== 'MY_APP_URL') {
-    try {
-      const parsed = new URL(configured);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.origin;
-      }
-    } catch {
-      // fall through
-    }
-  }
-  const proto =
-    req.get('x-forwarded-proto')?.split(',')[0].trim() || req.protocol || 'http';
-  const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
-  return `${proto}://${host}`;
-}
+// Uses shared resolvePublicBaseUrl from ./originSecurity.ts
 
 export function recordFirstClientViewIfNeeded(params: {
   quotationId: string;
@@ -1333,7 +1323,7 @@ export function createAdminQuotationRouter(): Router {
         uploadedPdfInfo?.sha256 ?? null,
         clientMessage,
         internalNotes,
-        req.admin?.id ?? null,
+        req.admin?.id ? getWritableAdminId(req) : null,
         nowIso,
         nowIso
       );
@@ -1409,7 +1399,7 @@ export function createAdminQuotationRouter(): Router {
         uploadedPdfInfo?.sha256 ?? null,
         clientMessage,
         internalNotes,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         req.admin?.email ?? null,
         nowIso
       );
@@ -1981,7 +1971,7 @@ export function createAdminQuotationRouter(): Router {
         nextPdfSha256,
         clientMessage,
         internalNotes,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         req.admin?.email ?? null,
         existing.id,
         existing.current_version
@@ -2331,7 +2321,7 @@ export function createAdminQuotationRouter(): Router {
           nextPdfSha256,
           clientMessage,
           internalNotes,
-          req.admin?.id ?? null,
+          getWritableAdminId(req),
           req.admin?.email ?? null,
           nowIso
         );
@@ -2537,7 +2527,7 @@ export function createAdminQuotationRouter(): Router {
         existing.client_id,
         tokenHash,
         expiresAtIso,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         nowIso
       );
 
@@ -2560,7 +2550,7 @@ export function createAdminQuotationRouter(): Router {
       ).run(
         nowIso,
         nowIso,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         req.admin?.email ?? null,
         clientMessage,
         internalNotes,
@@ -2588,7 +2578,7 @@ export function createAdminQuotationRouter(): Router {
          WHERE quotation_id = ? AND version_number = ?`
       ).run(
         nowIso,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         req.admin?.email ?? null,
         clientMessage,
         internalNotes,
@@ -2647,7 +2637,7 @@ export function createAdminQuotationRouter(): Router {
          VALUES (?, ?, ?, ?, ?, ?)`
       ).run(
         `aud_${crypto.randomUUID()}`,
-        req.admin?.id ?? null,
+        getWritableAdminId(req),
         existing.current_version > 1
           ? 'quotation.revision_submitted'
           : 'quotation.submitted',
@@ -2778,6 +2768,102 @@ export function createAdminQuotationRouter(): Router {
 
     res.setHeader('Cache-Control', 'no-store');
     res.json({ok: true, status: 'CANCELLED'});
+  });
+
+  // DELETE DRAFT OR CANCELLED QUOTATION (preserving active/approved/linked records)
+  router.delete('/:id', (req: AuthenticatedAdminRequest, res: Response) => {
+    const db = getDb();
+    const id = sanitizeLine(req.params.id, 80);
+
+    const existing = db
+      .prepare(
+        'SELECT id, quote_number, UPPER(status) AS status, pdf_stored_name FROM quotations WHERE id = ?'
+      )
+      .get(id) as
+      | {
+          id: string;
+          quote_number: string;
+          status: string;
+          pdf_stored_name: string | null;
+        }
+      | undefined;
+
+    if (!existing) {
+      res.status(404).json({error: 'Quotation not found.'});
+      return;
+    }
+
+    if (existing.status !== 'DRAFT' && existing.status !== 'CANCELLED') {
+      res.status(409).json({
+        error:
+          'Only DRAFT or CANCELLED quotations can be deleted. Cancel an active quotation first before removing it.',
+      });
+      return;
+    }
+
+    const linkedProject = db
+      .prepare('SELECT id FROM projects WHERE quotation_id = ? LIMIT 1')
+      .get(existing.id) as {id: string} | undefined;
+    if (linkedProject) {
+      res.status(409).json({
+        error:
+          'This quotation is linked to a project and cannot be deleted.',
+      });
+      return;
+    }
+
+    const linkedInvoice = db
+      .prepare('SELECT id FROM project_invoices WHERE quotation_id = ? LIMIT 1')
+      .get(existing.id) as {id: string} | undefined;
+    if (linkedInvoice) {
+      res.status(409).json({
+        error:
+          'This quotation is linked to an invoice and cannot be deleted.',
+      });
+      return;
+    }
+
+    const versionFiles = db
+      .prepare(
+        'SELECT DISTINCT pdf_stored_name FROM quotation_versions WHERE quotation_id = ? AND pdf_stored_name IS NOT NULL'
+      )
+      .all(existing.id) as Array<{pdf_stored_name: string}>;
+
+    const storedToClean = new Set<string>();
+    if (existing.pdf_stored_name) storedToClean.add(existing.pdf_stored_name);
+    for (const vf of versionFiles) {
+      if (vf.pdf_stored_name) storedToClean.add(vf.pdf_stored_name);
+    }
+
+    const nowIso = new Date().toISOString();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM quotations WHERE id = ?').run(existing.id);
+      db.prepare(
+        `INSERT INTO admin_audit_logs (id, admin_id, action, ip_address, metadata_json, created_at)
+         VALUES (?, ?, 'quotation.deleted', ?, ?, ?)`
+      ).run(
+        `aud_${crypto.randomUUID()}`,
+        getWritableAdminId(req),
+        sanitizeLine(req.ip || '', 80),
+        JSON.stringify({
+          quotationId: existing.id,
+          quoteNumber: existing.quote_number,
+        }),
+        nowIso
+      );
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    for (const storedName of storedToClean) {
+      deleteStoredQuotationPdfIfUnreferenced(db, storedName);
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ok: true, deletedId: existing.id});
   });
 
   // VIEW OR DOWNLOAD QUOTATION PDF (supports ?version=N & ?disposition=inline|attachment)

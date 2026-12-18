@@ -7,6 +7,7 @@ import type {AuthenticatedClientRequest} from './clientAuth.ts';
 import {getDb, resolveWritableDataDir} from './db.ts';
 import {sendProjectNotificationEmail} from './emailService.ts';
 import {createNotification} from './notificationsHelper.ts';
+import {resolvePublicBaseUrl} from './originSecurity.ts';
 
 const UPLOAD_ROOT_DIR = path.resolve(resolveWritableDataDir(), 'uploads');
 const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MB decoded binary max
@@ -1038,14 +1039,7 @@ export function createAdminMessagesRouter(): Router {
         body?: unknown;
         attachment?: AttachmentPayload;
       };
-      const proto =
-        req.get('x-forwarded-proto')?.split(',')[0].trim() ||
-        req.protocol ||
-        'http';
-      const host =
-        req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
-      const portalOrigin =
-        process.env.APP_URL?.trim() || `${proto}://${host}`;
+      const portalOrigin = resolvePublicBaseUrl(req);
 
       const result = createEnquiryReplyMessage({
         enquiryId: row.id,

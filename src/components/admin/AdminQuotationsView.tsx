@@ -27,6 +27,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import {apiUrl} from '../../config/apiBase';
 import {
   ADMIN_QUOTATION_STATUSES,
   adminWorkspaceService,
@@ -149,6 +150,7 @@ export function AdminQuotationsView({
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Draft PDF replacement in detail view
   const replacePdfInputRef = useRef<HTMLInputElement | null>(null);
@@ -822,6 +824,29 @@ export function AdminQuotationsView({
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : 'Unable to cancel quotation.'
+      );
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleDeleteQuotation = async () => {
+    if (!detailQuotation || isMutating) return;
+    const deletedNumber = detailQuotation.quote_number;
+    setIsMutating(true);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      await adminWorkspaceService.deleteQuotation(detailQuotation.id);
+      setConfirmDeleteId(null);
+      setSentLinkInfo(null);
+      setDetailQuotation(null);
+      onSelectQuotation(null);
+      await loadList();
+      setActionMessage(`Deleted quotation ${deletedNumber}.`);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to delete quotation.'
       );
     } finally {
       setIsMutating(false);
@@ -2256,6 +2281,40 @@ export function AdminQuotationsView({
                       <span>Cancel</span>
                     </button>
                   )}
+
+                {(detailQuotation.status === 'DRAFT' ||
+                  detailQuotation.status === 'CANCELLED') &&
+                  (confirmDeleteId === detailQuotation.id ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/60 bg-red-950/50 px-2.5 py-1 text-xs">
+                      <span className="text-red-100">Confirm delete?</span>
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() => void handleDeleteQuotation()}
+                        className="rounded bg-red-500/80 px-2 py-0.5 font-semibold text-white hover:bg-red-500 disabled:opacity-60 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded border border-border-grey px-2 py-0.5 text-soft-grey hover:text-warm-white cursor-pointer"
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isMutating}
+                      onClick={() => setConfirmDeleteId(detailQuotation.id)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-400/40 bg-obsidian px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-950/60 disabled:opacity-60 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  ))}
               </div>
 
               {/* Submit Quotation Workflow Card */}
@@ -2617,7 +2676,7 @@ export function AdminQuotationsView({
                                   <div key={att.id} className="space-y-2">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <a
-                                        href={att.downloadUrl}
+                                        href={apiUrl(att.downloadUrl)}
                                         className="inline-flex items-center gap-1.5 rounded border border-border-grey bg-obsidian px-2.5 py-1 text-[11px] font-medium text-gold hover:border-gold"
                                       >
                                         <Download className="h-3 w-3" />
