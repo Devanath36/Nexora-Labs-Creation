@@ -913,7 +913,72 @@ const MIGRATIONS: MigrationDefinition[] = [
       `);
     },
   },
+  {
+    version: 11,
+    name: '011_enquiry_sequences',
+    migrate: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS enquiry_sequences (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          last_number INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL
+        );
+      `);
+      const existingRows = db
+        .prepare(
+          `SELECT reference_id FROM enquiries WHERE reference_id LIKE 'NXC-%'`
+        )
+        .all() as Array<{reference_id: string}>;
+      let maxSeq = 0;
+      for (const row of existingRows) {
+        const match = /^NXC-(\d+)$/i.exec(row.reference_id || '');
+        if (match) {
+          const parsed = Number.parseInt(match[1], 10);
+          if (Number.isFinite(parsed) && parsed > maxSeq) {
+            maxSeq = parsed;
+          }
+        }
+      }
+      db.prepare(
+        `INSERT INTO enquiry_sequences (id, last_number, updated_at)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           last_number = CASE WHEN excluded.last_number > enquiry_sequences.last_number THEN excluded.last_number ELSE enquiry_sequences.last_number END,
+           updated_at = excluded.updated_at`
+      ).run(maxSeq, new Date().toISOString());
+    },
+  },
 ];
+
+export function allocateNextEnquiryReference(
+  db: DatabaseSync,
+  nowIso: string
+): string {
+  // Caller should run inside BEGIN IMMEDIATE transaction for atomic uniqueness.
+  let attempts = 0;
+  while (attempts < 1000) {
+    attempts += 1;
+    const row = db
+      .prepare(
+        `INSERT INTO enquiry_sequences (id, last_number, updated_at)
+         VALUES (1, 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           last_number = enquiry_sequences.last_number + 1,
+           updated_at = excluded.updated_at
+         RETURNING last_number`
+      )
+      .get(nowIso) as {last_number: number} | undefined;
+    const nextNum = Number(row?.last_number ?? 1);
+    const candidate = `NXC-${String(nextNum).padStart(6, '0')}`;
+    const existing = db
+      .prepare('SELECT 1 FROM enquiries WHERE reference_id = ? LIMIT 1')
+      .get(candidate);
+    if (!existing) {
+      return candidate;
+    }
+  }
+  throw new Error('Unable to allocate a unique enquiry reference number.');
+}
 
 function resolveConfiguredDbPath(): string {
   const raw = process.env.SQLITE_DB_PATH?.trim();

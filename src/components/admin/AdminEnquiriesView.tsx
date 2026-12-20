@@ -614,8 +614,8 @@ export function AdminEnquiriesView({
                 <div className="max-h-[340px] space-y-3 overflow-y-auto p-4">
                   {enquiryMessages.length === 0 ? (
                     <p className="py-5 text-center text-xs text-soft-grey">
-                      No replies yet. Send a message below to notify the client
-                      in their portal.
+                      No replies yet. Send a message below to email the client
+                      regarding this enquiry.
                     </p>
                   ) : (
                     enquiryMessages.map((msg) => {

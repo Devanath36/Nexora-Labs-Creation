@@ -16,7 +16,6 @@ import {
   syncApproachingTaskDeadlineNotifications,
 } from './notificationsHelper.ts';
 import {resolvePublicBaseUrl} from './originSecurity.ts';
-import {createAdminClientInviteHandler} from './projects.ts';
 import {computeRevenueSummaryByCurrency} from './revenue.ts';
 
 export const CLIENT_STATUSES = [
@@ -814,8 +813,6 @@ export function createAdminWorkspaceRouter(): Router {
       projects,
     });
   });
-
-  router.post('/clients/:id/invite', createAdminClientInviteHandler());
 
   router.patch(
     '/clients/:id',

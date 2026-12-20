@@ -1,7 +1,6 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   CheckCircle2,
   Copy,
@@ -361,107 +360,55 @@ export function ContactPage({
             <div className="lg:col-span-8">
               <div className="rounded-2xl border border-border-grey bg-graphite p-6 sm:p-8">
                 {submittedRecord ? (
-                  <div role="status" aria-live="polite" className="py-6">
-                    <div className="flex items-center gap-3 text-gold">
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex flex-col items-center py-10 text-center"
+                  >
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full border border-gold/50 bg-obsidian text-gold">
                       <CheckCircle2
-                        className="h-6 w-6 shrink-0"
+                        className="h-7 w-7"
                         aria-hidden="true"
                       />
-                      <h2 className="font-display text-2xl font-bold text-warm-white">
-                        Enquiry Received
-                      </h2>
                     </div>
 
-                    <p className="mt-3 text-sm leading-relaxed text-soft-grey sm:text-base">
-                      Thank you, {submittedRecord.fullName}. Your project
-                      enquiry has been recorded with Nexora Labs Creation. Our
-                      studio team will review your requirements and follow up
-                      shortly.
+                    <h2 className="mt-5 font-display text-2xl font-bold text-warm-white sm:text-3xl">
+                      Enquiry Submitted Successfully
+                    </h2>
+
+                    <p className="mt-3 max-w-md text-sm leading-relaxed text-soft-grey sm:text-base">
+                      Thank you for contacting Nexora Labs Creation. Your
+                      enquiry has been received.
                     </p>
-                    {submittedRecord.clientAcknowledgementSent && (
-                      <p className="mt-2 text-xs font-medium text-gold/90">
-                        An automated confirmation email has been sent to{' '}
-                        {submittedRecord.email}.
-                      </p>
-                    )}
 
-                    <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-border-grey bg-obsidian p-5 text-sm sm:grid-cols-2">
-                      <div>
-                        <dt className="text-xs font-medium text-soft-grey">
-                          Enquiry Reference Number
-                        </dt>
-                        <dd className="mt-1 font-mono font-semibold text-gold tabular-nums">
-                          {submittedRecord.id}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-soft-grey">
-                          Selected Service
-                        </dt>
-                        <dd className="mt-1 font-semibold text-warm-white">
-                          {submittedRecord.serviceInterest}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-soft-grey">
-                          Scope / Budget Preference
-                        </dt>
-                        <dd className="mt-1 font-semibold text-warm-white">
-                          {submittedRecord.budgetRange}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-soft-grey">
-                          Target Timeline
-                        </dt>
-                        <dd className="mt-1 font-semibold text-warm-white">
-                          {submittedRecord.targetTimeline}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <div className="mt-5 rounded-xl border border-gold/40 bg-obsidian p-4 text-xs text-soft-grey">
-                      <p className="font-semibold text-warm-white">
-                        Track Enquiry Status &amp; Studio Replies
+                    <div className="mt-7 w-full max-w-sm rounded-xl border border-gold/40 bg-obsidian px-6 py-5">
+                      <p className="text-xs font-medium tracking-wide text-soft-grey">
+                        Your Reference Number
                       </p>
-                      <p className="mt-1 leading-relaxed">
-                        Save your reference number or click{' '}
-                        <span className="font-semibold text-warm-white">
-                          Track My Enquiry
-                        </span>{' '}
-                        to open a fresh, dedicated enquiry workspace in a new
-                        tab using{' '}
-                        <span className="font-mono text-gold">
-                          {submittedRecord.email}
-                        </span>
-                        .
+                      <p className="mt-2 font-mono text-2xl font-bold tracking-wider text-gold tabular-nums sm:text-3xl">
+                        {submittedRecord.id}
                       </p>
                     </div>
 
-                    <div className="mt-6 flex flex-wrap items-center gap-3">
-                      <a
-                        href={`/track-enquiry/${encodeURIComponent(submittedRecord.id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-obsidian transition-colors hover:bg-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap cursor-pointer"
-                      >
-                        <span>Track My Enquiry</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </a>
+                    <p className="mt-4 max-w-md text-xs text-soft-grey sm:text-sm">
+                      Please keep this reference number for future
+                      communication.
+                    </p>
 
+                    <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={() => void handleCopyReference()}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gold/70 bg-obsidian px-4 py-2.5 text-sm font-semibold text-warm-white transition-colors hover:border-gold hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap cursor-pointer"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-obsidian transition-colors hover:bg-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap cursor-pointer"
                       >
                         {copiedRef ? (
                           <>
-                            <Check className="h-4 w-4 text-gold" aria-hidden="true" />
+                            <Check className="h-4 w-4" aria-hidden="true" />
                             <span>Reference Copied</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="h-4 w-4 text-gold" aria-hidden="true" />
+                            <Copy className="h-4 w-4" aria-hidden="true" />
                             <span>Copy Reference Number</span>
                           </>
                         )}
@@ -470,7 +417,7 @@ export function ContactPage({
                       <button
                         type="button"
                         onClick={handleReset}
-                        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-grey bg-transparent px-4 py-2.5 text-sm font-semibold text-soft-grey transition-colors hover:border-gold hover:text-warm-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap cursor-pointer"
+                        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-grey bg-transparent px-5 py-2.5 text-sm font-semibold text-warm-white transition-colors hover:border-gold hover:text-gold-champagne focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold whitespace-nowrap cursor-pointer"
                       >
                         Submit Another Enquiry
                       </button>

@@ -4,7 +4,6 @@ import {
   getWritableAdminId,
   type AuthenticatedAdminRequest,
 } from './auth.ts';
-import {issueClientPortalInvite} from './clientAuth.ts';
 import {getDb} from './db.ts';
 import {sendProjectNotificationEmail} from './emailService.ts';
 import {
@@ -591,7 +590,7 @@ export function createAdminProjectsRouter(): Router {
         clientId: client.id,
         type: 'project_created',
         title: `New Project Started (${projectRef})`,
-        message: `Your project "${defaultTitle}" has been created in the Client Portal.`,
+        message: `Your project "${defaultTitle}" has been created.`,
         entityType: 'project',
         entityId: projectId,
         createdAt: nowIso,
@@ -620,7 +619,7 @@ export function createAdminProjectsRouter(): Router {
       recipientName: client.full_name,
       subject: `New Project Created (${projectRef}) – Nexora Labs Creation`,
       heading: `Project ${projectRef} Initialized`,
-      bodyText: `Your project "${defaultTitle}" is now active in the Nexora Labs Creation Client Portal. You can track milestones, deadlines, and communicate directly with our studio.`,
+      bodyText: `Your project "${defaultTitle}" has been initialized with Nexora Labs Creation. Our studio team will share milestone updates directly with you.`,
     });
 
     const created = db
@@ -1545,45 +1544,4 @@ export function createAdminProjectsRouter(): Router {
   );
 
   return router;
-}
-
-export function createAdminClientInviteHandler() {
-  return async (req: AuthenticatedAdminRequest, res: Response) => {
-    const clientId = sanitizeLine(req.params.id, 80);
-    if (!clientId) {
-      res.status(400).json({error: 'Client ID is required.'});
-      return;
-    }
-
-    const sendEmail = (req.body as {sendEmail?: unknown} | undefined)?.sendEmail !== false;
-    try {
-      const invite = await issueClientPortalInvite({
-        clientId,
-        req,
-        sendEmail,
-      });
-
-      const db = getDb();
-      db.prepare(
-        `INSERT INTO admin_audit_logs (id, admin_id, action, ip_address, metadata_json, created_at)
-         VALUES (?, ?, 'client.portal_invited', ?, ?, ?)`
-      ).run(
-        `aud_${crypto.randomUUID()}`,
-        getWritableAdminId(req),
-        sanitizeLine(req.ip || '', 80),
-        JSON.stringify({clientId, emailSent: invite.emailSent}),
-        new Date().toISOString()
-      );
-
-      res.setHeader('Cache-Control', 'no-store');
-      res.json(invite);
-    } catch (err) {
-      res.status(404).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to create client portal invite.',
-      });
-    }
-  };
 }

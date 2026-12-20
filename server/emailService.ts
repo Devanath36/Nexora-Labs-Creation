@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 export interface ValidatedEnquiry {
   fullName: string;
   email: string;
+  phone?: string;
   companyOrOrganization: string;
   projectName?: string;
   serviceInterest: string;
@@ -553,6 +554,7 @@ function buildEmailHtml(
   submittedAtFormatted: string
 ): string {
   const companyLabel = enquiry.companyOrOrganization || 'Not provided';
+  const contactLabel = enquiry.phone?.trim() || 'Not provided';
   const projectLabel = enquiry.projectName || 'Not specified';
   const summaryHtml = escapeHtml(enquiry.projectSummary).replace(/\n/g, '<br />');
 
@@ -561,10 +563,14 @@ function buildEmailHtml(
       <div style="background-color: #14231D; color: #E7DDC2; padding: 24px 28px;">
         <p style="margin: 0; font-size: 12px; color: #B69A55; font-weight: 600;">Nexora Labs Creation · A D Hub Studios Initiative</p>
         <h1 style="margin: 8px 0 0; font-size: 20px; color: #E7DDC2;">New Project Enquiry</h1>
-        <p style="margin: 6px 0 0; font-size: 12px; color: #B8B3A4;">Reference: ${escapeHtml(referenceId)}</p>
+        <p style="margin: 6px 0 0; font-size: 13px; color: #D7BD8A; font-family: monospace; font-weight: 600;">Reference: ${escapeHtml(referenceId)}</p>
       </div>
       <div style="background-color: #ffffff; padding: 24px 28px;">
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr>
+            <td style="padding: 8px 0; font-weight: 600; color: #254436; width: 210px; vertical-align: top;">Reference Number</td>
+            <td style="padding: 8px 0; color: #14231D; font-family: monospace; font-weight: 700;">${escapeHtml(referenceId)}</td>
+          </tr>
           <tr>
             <td style="padding: 8px 0; font-weight: 600; color: #254436; width: 210px; vertical-align: top;">Full Name</td>
             <td style="padding: 8px 0; color: #14231D;">${escapeHtml(enquiry.fullName)}</td>
@@ -572,6 +578,10 @@ function buildEmailHtml(
           <tr>
             <td style="padding: 8px 0; font-weight: 600; color: #254436; vertical-align: top;">Visitor Email Address</td>
             <td style="padding: 8px 0; color: #14231D;">${escapeHtml(enquiry.email)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; font-weight: 600; color: #254436; vertical-align: top;">Contact Information</td>
+            <td style="padding: 8px 0; color: #14231D;">${escapeHtml(contactLabel)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; font-weight: 600; color: #254436; vertical-align: top;">Company or Organization</td>
@@ -615,11 +625,12 @@ function buildEmailText(
 ): string {
   return [
     EMAIL_SUBJECT,
-    `Reference: ${referenceId}`,
+    `Reference Number: ${referenceId}`,
     `Submission Date and Time: ${submittedAtFormatted}`,
     '',
     `Full Name: ${enquiry.fullName}`,
     `Visitor Email Address: ${enquiry.email}`,
+    `Contact Information: ${enquiry.phone?.trim() || 'Not provided'}`,
     `Company or Organization: ${enquiry.companyOrOrganization || 'Not provided'}`,
     `Project Name: ${enquiry.projectName || 'Not specified'}`,
     `Primary Service Needed: ${enquiry.serviceInterest}`,
@@ -735,7 +746,7 @@ export async function sendEnquiryEmail(
       from: `"Nexora Labs Creation" <${config.user}>`,
       to: config.recipientEmail,
       replyTo: enquiry.email,
-      subject: EMAIL_SUBJECT,
+      subject: `${EMAIL_SUBJECT} [${referenceId}]`,
       html: buildEmailHtml(enquiry, referenceId, submittedAtFormatted),
       text: buildEmailText(enquiry, referenceId, submittedAtFormatted),
     });
@@ -805,7 +816,7 @@ export async function sendQuotationEmail(params: {
       sent: false,
       reason:
         missingReason ||
-        'SMTP not configured — quotation recorded in Client Portal.',
+        'SMTP not configured — quotation recorded with direct share link.',
     };
   }
   const safeUrl = validateHttpUrl(params.accessUrl);
@@ -832,7 +843,7 @@ export async function sendQuotationEmail(params: {
           <div style="background-color: #121313; padding: 24px 28px; font-size: 14px; line-height: 1.6;">
             <p style="margin: 0 0 12px;">Hi ${escapeHtml(params.clientName)},</p>
             <p style="margin: 0 0 18px; color: #AAA9A3;">
-              Your quotation for <strong style="color: #F5F3EF;">${escapeHtml(params.projectTitle)}</strong> is ready to view and download in your Client Portal.
+              Your quotation for <strong style="color: #F5F3EF;">${escapeHtml(params.projectTitle)}</strong> is ready to view and download using the link below.
             </p>
             ${
               trimmedNote
@@ -869,7 +880,7 @@ export async function sendQuotationEmail(params: {
         `Project Quotation ${params.quoteNumber} (v${params.versionNumber})`,
         '',
         `Hi ${params.clientName},`,
-        `Your quotation for ${params.projectTitle} is ready to view and download in your Client Portal.`,
+        `Your quotation for ${params.projectTitle} is ready to view and download using the link below.`,
         trimmedNote ? `Note: ${trimmedNote}` : '',
         `Quotation Total: ${params.formattedTotal}`,
         params.validUntil ? `Valid Until: ${params.validUntil}` : '',
@@ -900,129 +911,6 @@ function validateHttpUrl(rawUrl: string): string | null {
   }
 }
 
-export async function sendClientInviteEmail(params: {
-  recipientEmail: string;
-  clientName: string;
-  inviteUrl: string;
-  expiresAt: string;
-}): Promise<{sent: boolean; reason?: string}> {
-  const {config, missingReason} = getSmtpConfig();
-  if (!config) {
-    return {sent: false, reason: missingReason || 'SMTP not configured.'};
-  }
-  const safeUrl = validateHttpUrl(params.inviteUrl);
-  if (!safeUrl) {
-    return {sent: false, reason: 'Invalid portal invite URL.'};
-  }
-
-  const transporter = createSmtpTransporter(config);
-  try {
-    await transporter.verify();
-    const info = await transporter.sendMail({
-      from: `"Nexora Labs Creation" <${config.user}>`,
-      to: params.recipientEmail,
-      replyTo: config.recipientEmail,
-      subject: 'Your Client Portal Invitation – Nexora Labs Creation',
-      html: `
-        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
-          <div style="background-color: #121313; padding: 24px 28px; border-bottom: 1px solid #333330;">
-            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600;">Nexora Labs Creation · A D Hub Studios Initiative</p>
-            <h1 style="margin: 8px 0 0; font-size: 20px; color: #F5F3EF;">Client Portal Access Ready</h1>
-          </div>
-          <div style="background-color: #121313; padding: 24px 28px; font-size: 14px; line-height: 1.6;">
-            <p style="margin: 0 0 12px;">Hi ${escapeHtml(params.clientName)},</p>
-            <p style="margin: 0 0 16px; color: #AAA9A3;">
-              You have been invited to the Nexora Labs Creation Client Portal to track project progress, milestones, quotations, and direct studio messages.
-            </p>
-            <p style="margin: 20px 0;">
-              <a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 12px 22px; border-radius: 8px; text-decoration: none; font-weight: 700;">Activate Client Portal Account</a>
-            </p>
-            <p style="margin: 0; font-size: 12px; color: #AAA9A3;">
-              This invitation expires on ${escapeHtml(params.expiresAt)}.<br />
-              <span style="color: #D7BD8A; word-break: break-all;">${escapeHtml(safeUrl)}</span>
-            </p>
-          </div>
-        </div>
-      `.trim(),
-      text: [
-        'Nexora Labs Creation · Client Portal Invitation',
-        '',
-        `Hi ${params.clientName},`,
-        'Activate your Client Portal account to view project progress, milestones, quotations, and direct studio messages:',
-        safeUrl,
-        `Expires: ${params.expiresAt}`,
-      ].join('\n'),
-    });
-    return {sent: Boolean(info.messageId)};
-  } catch (err) {
-    const details = classifySmtpError(err, config.password);
-    return {sent: false, reason: details.userMessage};
-  } finally {
-    transporter.close();
-  }
-}
-
-export async function sendClientPasswordResetEmail(params: {
-  recipientEmail: string;
-  clientName: string;
-  resetUrl: string;
-  expiresAt: string;
-}): Promise<{sent: boolean; reason?: string}> {
-  const {config, missingReason} = getSmtpConfig();
-  if (!config) {
-    return {sent: false, reason: missingReason || 'SMTP not configured.'};
-  }
-  const safeUrl = validateHttpUrl(params.resetUrl);
-  if (!safeUrl) {
-    return {sent: false, reason: 'Invalid reset URL.'};
-  }
-
-  const transporter = createSmtpTransporter(config);
-  try {
-    await transporter.verify();
-    const info = await transporter.sendMail({
-      from: `"Nexora Labs Creation" <${config.user}>`,
-      to: params.recipientEmail,
-      replyTo: config.recipientEmail,
-      subject: 'Client Portal Password Reset – Nexora Labs Creation',
-      html: `
-        <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
-          <div style="background-color: #121313; padding: 24px 28px; border-bottom: 1px solid #333330;">
-            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600;">Nexora Labs Creation · Client Portal</p>
-            <h1 style="margin: 8px 0 0; font-size: 20px; color: #F5F3EF;">Password Reset Request</h1>
-          </div>
-          <div style="background-color: #121313; padding: 24px 28px; font-size: 14px; line-height: 1.6;">
-            <p style="margin: 0 0 12px;">Hi ${escapeHtml(params.clientName)},</p>
-            <p style="margin: 0 0 16px; color: #AAA9A3;">
-              We received a request to reset your Client Portal password. If you did not request this, you can safely ignore this email.
-            </p>
-            <p style="margin: 20px 0;">
-              <a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 12px 22px; border-radius: 8px; text-decoration: none; font-weight: 700;">Set New Password</a>
-            </p>
-            <p style="margin: 0; font-size: 12px; color: #AAA9A3;">
-              Expires: ${escapeHtml(params.expiresAt)}
-            </p>
-          </div>
-        </div>
-      `.trim(),
-      text: [
-        'Nexora Labs Creation · Client Portal Password Reset',
-        '',
-        `Hi ${params.clientName},`,
-        'Reset your Client Portal password using the link below:',
-        safeUrl,
-        `Expires: ${params.expiresAt}`,
-      ].join('\n'),
-    });
-    return {sent: Boolean(info.messageId)};
-  } catch (err) {
-    const details = classifySmtpError(err, config.password);
-    return {sent: false, reason: details.userMessage};
-  } finally {
-    transporter.close();
-  }
-}
-
 export async function sendProjectNotificationEmail(params: {
   recipientEmail: string;
   recipientName: string;
@@ -1048,7 +936,7 @@ export async function sendProjectNotificationEmail(params: {
       html: `
         <div style="font-family: Arial, Helvetica, sans-serif; color: #F5F3EF; max-width: 600px; margin: 0 auto; border: 1px solid #333330; border-radius: 12px; overflow: hidden; background-color: #080909;">
           <div style="background-color: #121313; padding: 24px 28px; border-bottom: 1px solid #333330;">
-            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600;">Nexora Labs Creation · Client Portal Update</p>
+            <p style="margin: 0; font-size: 12px; color: #D7BD8A; font-weight: 600;">Nexora Labs Creation · Studio Update</p>
             <h1 style="margin: 8px 0 0; font-size: 19px; color: #F5F3EF;">${escapeHtml(params.heading)}</h1>
           </div>
           <div style="background-color: #121313; padding: 24px 28px; font-size: 14px; line-height: 1.6;">
@@ -1056,7 +944,7 @@ export async function sendProjectNotificationEmail(params: {
             <p style="margin: 0 0 18px; color: #AAA9A3;">${escapeHtml(params.bodyText)}</p>
             ${
               safeUrl
-                ? `<p style="margin: 18px 0 0;"><a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 700;">Open Client Portal</a></p>`
+                ? `<p style="margin: 18px 0 0;"><a href="${escapeHtml(safeUrl)}" style="display: inline-block; background-color: #B8955A; color: #080909; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 700;">View Details</a></p>`
                 : ''
             }
           </div>
@@ -1067,7 +955,7 @@ export async function sendProjectNotificationEmail(params: {
         '',
         `Hi ${params.recipientName},`,
         params.bodyText,
-        safeUrl ? `\nOpen Client Portal: ${safeUrl}` : '',
+        safeUrl ? `\nView details: ${safeUrl}` : '',
       ]
         .filter(Boolean)
         .join('\n'),

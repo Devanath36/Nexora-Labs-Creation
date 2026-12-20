@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
-import {Copy, KeyRound, Save, Search, UserPlus} from 'lucide-react';
+import {Save, Search, UserPlus} from 'lucide-react';
 import {
   adminWorkspaceService,
   CLIENT_STATUSES,
@@ -61,12 +61,6 @@ export function AdminClientsView({
   >([]);
   const [clientProjects, setClientProjects] = useState<AdminProjectItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [isInviting, setIsInviting] = useState(false);
-  const [inviteInfo, setInviteInfo] = useState<{
-    inviteUrl: string;
-    emailNote: string | null;
-  } | null>(null);
-  const [copiedInvite, setCopiedInvite] = useState(false);
 
   // Edit profile form
   const [fullName, setFullName] = useState('');
@@ -107,8 +101,6 @@ export function AdminClientsView({
     setDetailLoading(true);
     setSaveMessage(null);
     setSaveError(null);
-    setInviteInfo(null);
-    setCopiedInvite(false);
     try {
       const res = await adminWorkspaceService.getClientDetail(id);
       setDetailClient(res.client);
@@ -173,32 +165,6 @@ export function AdminClientsView({
       );
     } finally {
       setIsCreating(false);
-    }
-  };
-
-  const handleInviteToPortal = async () => {
-    if (!detailClient || isInviting) return;
-    setIsInviting(true);
-    setSaveError(null);
-    setSaveMessage(null);
-    try {
-      const res = await adminWorkspaceService.inviteClientToPortal(
-        detailClient.id,
-        true
-      );
-      setInviteInfo({
-        inviteUrl: res.inviteUrl,
-        emailNote: res.emailNote,
-      });
-      await Promise.all([loadClients(), loadClientDetail(detailClient.id)]);
-    } catch (err) {
-      setSaveError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to issue Client Portal invitation.'
-      );
-    } finally {
-      setIsInviting(false);
     }
   };
 
@@ -523,69 +489,18 @@ export function AdminClientsView({
                     >
                       {formatStatusLabel(detailClient.status || 'LEAD')}
                     </span>
-                    {detailClient.portal_status && (
-                      <span
-                        className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${getStatusAccentClass(
-                          detailClient.portal_status
-                        )}`}
-                      >
-                        Portal: {formatStatusLabel(detailClient.portal_status)}
-                      </span>
-                    )}
                   </div>
                   <p className="mt-0.5 font-mono text-xs text-gold">
                     {detailClient.email}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleInviteToPortal()}
-                    disabled={isInviting}
-                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-gold bg-obsidian px-3 py-1.5 text-xs font-semibold text-gold hover:bg-charcoal disabled:opacity-60 cursor-pointer"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {isInviting
-                        ? 'Issuing Invite...'
-                        : detailClient.portal_status === 'ACTIVE'
-                          ? 'Reset / Re-Invite Portal'
-                          : 'Invite to Client Portal'}
-                    </span>
-                  </button>
                   <p className="font-mono text-[11px] text-soft-grey tabular-nums">
                     {detailClient.total_enquiries ?? 0} enq · First:{' '}
                     {formatAdminDate(detailClient.first_enquiry_date)}
                   </p>
                 </div>
               </div>
-
-              {inviteInfo && (
-                <div className="space-y-2 rounded-lg border border-gold/50 bg-obsidian p-3.5 text-xs">
-                  <p className="font-semibold text-gold-champagne">
-                    Client Portal Invite Ready
-                  </p>
-                  {inviteInfo.emailNote && (
-                    <p className="text-soft-grey">{inviteInfo.emailNote}</p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <code className="flex-1 truncate rounded border border-border-grey bg-charcoal px-2.5 py-1.5 font-mono text-[11px] text-warm-white">
-                      {inviteInfo.inviteUrl}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(inviteInfo.inviteUrl);
-                        setCopiedInvite(true);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 text-xs font-semibold text-obsidian hover:bg-gold-champagne cursor-pointer"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>{copiedInvite ? 'Copied' : 'Copy Link'}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
 
               {saveMessage && (
                 <div className="rounded-lg border border-gold/50 bg-obsidian p-3 text-xs text-gold-champagne">

@@ -2666,8 +2666,8 @@ export function createAdminQuotationRouter(): Router {
       throw err;
     }
 
-    const portalUrl = `${resolvePublicBaseUrl(req)}/client-portal?section=quotations`;
     const accessPath = `/quotation/${rawToken}`;
+    const accessUrl = `${resolvePublicBaseUrl(req)}${accessPath}`;
 
     let emailResult: {sent: boolean; reason?: string} = {
       sent: false,
@@ -2685,7 +2685,7 @@ export function createAdminQuotationRouter(): Router {
             ? formatCurrencyMinor(existing.total_amount_minor, existing.currency)
             : 'See attached Quotation PDF',
         validUntil: existing.valid_until,
-        accessUrl: portalUrl,
+        accessUrl,
         clientMessage,
       });
     }
@@ -2699,7 +2699,6 @@ export function createAdminQuotationRouter(): Router {
       quotation: updated,
       accessPath,
       accessUrl: `${resolvePublicBaseUrl(req)}${accessPath}`,
-      portalUrl,
       expiresAt: expiresAtIso,
       emailSent: emailResult.sent,
       emailNote: emailResult.reason || null,

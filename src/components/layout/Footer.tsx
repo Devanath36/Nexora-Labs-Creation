@@ -27,11 +27,6 @@ const RESOURCE_LINKS: {label: string; page: PageRoute; href: string}[] = [
     page: 'terms',
     href: '/terms-and-conditions',
   },
-  {
-    label: 'Client Portal',
-    page: 'client-portal',
-    href: '/client-portal',
-  },
 ];
 
 export function Footer({onNavigate}: FooterProps) {

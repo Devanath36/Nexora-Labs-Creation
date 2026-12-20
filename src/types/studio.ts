@@ -9,17 +9,13 @@ export type PageRoute =
   | 'faq'
   | 'gmail'
   | 'studio-control'
-  | 'quotation'
-  | 'client-portal'
-  | 'track-enquiry';
+  | 'quotation';
 
 export interface NavigationOptions {
   serviceId?: string;
   service?: string;
   budget?: string;
   token?: string;
-  portalMode?: 'login' | 'invite' | 'reset';
-  enquiryReference?: string;
 }
 
 export type ServiceCategory =

@@ -905,20 +905,6 @@ export const adminWorkspaceService = {
     }>(`/api/admin/clients/${encodeURIComponent(id)}`);
   },
 
-  inviteClientToPortal(id: string, sendEmail = true) {
-    return adminRequest<{
-      inviteUrl: string;
-      invitePath: string;
-      expiresAt: string;
-      emailSent: boolean;
-      emailNote: string | null;
-      clientEmail: string;
-    }>(`/api/admin/clients/${encodeURIComponent(id)}/invite`, {
-      method: 'POST',
-      body: JSON.stringify({sendEmail}),
-    });
-  },
-
   updateClient(
     id: string,
     payload: {

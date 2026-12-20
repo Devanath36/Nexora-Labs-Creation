@@ -15,8 +15,6 @@ import {apiUrl} from './config/apiBase';
 import {SERVICES} from './data/studioContent';
 import {useExchangeRates} from './hooks/useExchangeRates';
 import {AboutPage} from './pages/AboutPage';
-import {ClientEnquiryDashboardPage} from './pages/ClientEnquiryDashboardPage';
-import {ClientPortalPage} from './pages/ClientPortalPage';
 import {ClientQuotationPage} from './pages/ClientQuotationPage';
 import {ContactPage} from './pages/ContactPage';
 import {FaqPage} from './pages/FaqPage';
@@ -32,9 +30,6 @@ interface RouteMatch {
   page: PageRoute;
   serviceId?: string;
   quotationToken?: string;
-  portalMode?: 'login' | 'invite' | 'reset';
-  portalToken?: string;
-  enquiryReference?: string;
   adminRecoveryToken?: string;
 }
 
@@ -50,8 +45,6 @@ const ROUTE_PATHS: Record<PageRoute, string> = {
   gmail: '/studio-control',
   'studio-control': '/studio-control',
   quotation: '/quotation',
-  'client-portal': '/client-portal',
-  'track-enquiry': '/track-enquiry',
 };
 
 function isAdminPortalPath(rawPath: string): boolean {
@@ -73,8 +66,6 @@ function resolveRouteFromLocation(): RouteMatch {
 
   const rawHash = window.location.hash.replace(/^#/, '').trim();
   const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
-  const searchParams = new URLSearchParams(window.location.search);
-  const queryRef = searchParams.get('reference')?.trim() || undefined;
 
   // Prefer explicit pathname when present, falling back to hash aliases
   const candidate = (rawPath !== '/' ? rawPath : rawHash || '/').replace(
@@ -129,60 +120,6 @@ function resolveRouteFromLocation(): RouteMatch {
       return {page: 'quotation', quotationToken: decodeURIComponent(token)};
     }
   }
-  if (candidate === '/client-portal') {
-    return {
-      page: 'client-portal',
-      portalMode: 'login',
-      enquiryReference: queryRef,
-    };
-  }
-  if (candidate.startsWith('/client-portal/invite/')) {
-    const token = candidate.slice('/client-portal/invite/'.length).trim();
-    if (token) {
-      return {
-        page: 'client-portal',
-        portalMode: 'invite',
-        portalToken: decodeURIComponent(token),
-        enquiryReference: queryRef,
-      };
-    }
-  }
-  if (candidate.startsWith('/client-portal/reset/')) {
-    const token = candidate.slice('/client-portal/reset/'.length).trim();
-    if (token) {
-      return {
-        page: 'client-portal',
-        portalMode: 'reset',
-        portalToken: decodeURIComponent(token),
-        enquiryReference: queryRef,
-      };
-    }
-  }
-
-  if (candidate === '/track-enquiry') {
-    return {
-      page: 'track-enquiry',
-      enquiryReference: queryRef,
-    };
-  }
-  if (candidate.startsWith('/track-enquiry/')) {
-    const ref = candidate.slice('/track-enquiry/'.length).trim();
-    if (ref) {
-      return {
-        page: 'track-enquiry',
-        enquiryReference: decodeURIComponent(ref),
-      };
-    }
-  }
-  if (candidate.startsWith('/client-portal/enquiry/')) {
-    const ref = candidate.slice('/client-portal/enquiry/'.length).trim();
-    if (ref) {
-      return {
-        page: 'track-enquiry',
-        enquiryReference: decodeURIComponent(ref),
-      };
-    }
-  }
 
   return {page: 'home'};
 }
@@ -195,15 +132,6 @@ export default function App() {
   >(initialRoute.serviceId);
   const [quotationToken, setQuotationToken] = useState<string | undefined>(
     initialRoute.quotationToken
-  );
-  const [portalMode, setPortalMode] = useState<
-    'login' | 'invite' | 'reset' | undefined
-  >(initialRoute.portalMode);
-  const [portalToken, setPortalToken] = useState<string | undefined>(
-    initialRoute.portalToken
-  );
-  const [enquiryReference, setEnquiryReference] = useState<string | undefined>(
-    initialRoute.enquiryReference
   );
   const [adminRecoveryToken, setAdminRecoveryToken] = useState<
     string | undefined
@@ -224,9 +152,6 @@ export default function App() {
       setCurrentPage(matched.page);
       setSelectedServiceId(matched.serviceId);
       setQuotationToken(matched.quotationToken);
-      setPortalMode(matched.portalMode);
-      setPortalToken(matched.portalToken);
-      setEnquiryReference(matched.enquiryReference);
       setAdminRecoveryToken(matched.adminRecoveryToken);
       window.scrollTo({top: 0, behavior: 'auto'});
     };
@@ -359,31 +284,17 @@ export default function App() {
 
     setSelectedServiceId(page === 'services' ? options?.serviceId : undefined);
     setQuotationToken(page === 'quotation' ? options?.token : undefined);
-    setPortalMode(page === 'client-portal' ? options?.portalMode : undefined);
-    setPortalToken(page === 'client-portal' ? options?.token : undefined);
-    setEnquiryReference(
-      page === 'client-portal' || page === 'track-enquiry'
-        ? options?.enquiryReference
-        : undefined
-    );
     setAdminRecoveryToken(undefined);
     setPreselectedService(options?.service);
     setPreselectedBudget(options?.budget);
     setCurrentPage(page);
 
-    const basePath =
+    const targetUrl =
       page === 'services' && options?.serviceId
         ? `/services/${options.serviceId}`
         : page === 'quotation' && options?.token
           ? `/quotation/${encodeURIComponent(options.token)}`
-          : page === 'track-enquiry' && options?.enquiryReference
-            ? `/track-enquiry/${encodeURIComponent(options.enquiryReference)}`
-            : ROUTE_PATHS[page];
-
-    const targetUrl =
-      page === 'client-portal' && options?.enquiryReference
-        ? `${basePath}?reference=${encodeURIComponent(options.enquiryReference)}`
-        : basePath;
+          : ROUTE_PATHS[page];
 
     if (
       window.location.pathname + window.location.search !== targetUrl ||
@@ -413,9 +324,7 @@ export default function App() {
         currentPage={currentPage}
         onNavigate={navigate}
         wideContainer={
-          currentPage === 'studio-control' ||
-          currentPage === 'gmail' ||
-          currentPage === 'track-enquiry'
+          currentPage === 'studio-control' || currentPage === 'gmail'
         }
       />
 
@@ -460,19 +369,6 @@ export default function App() {
           )}
           {currentPage === 'quotation' && quotationToken && (
             <ClientQuotationPage token={quotationToken} />
-          )}
-          {currentPage === 'client-portal' && (
-            <ClientPortalPage
-              portalMode={portalMode}
-              portalToken={portalToken}
-              enquiryReference={enquiryReference}
-            />
-          )}
-          {currentPage === 'track-enquiry' && (
-            <ClientEnquiryDashboardPage
-              key={enquiryReference || 'lookup'}
-              referenceId={enquiryReference}
-            />
           )}
         </motion.div>
       </main>

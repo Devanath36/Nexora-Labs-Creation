@@ -23,17 +23,12 @@ import {
 import {createAdminSystemRouter} from './adminSystem.ts';
 import {createAdminWorkspaceRouter} from './adminWorkspace.ts';
 import {
-  createClientAuthRouter,
-  requireClientAuth,
-  requireClientCsrf,
-} from './clientAuth.ts';
-import {createClientPortalRouter} from './clientPortal.ts';
-import {getDb, initializeDatabase} from './db.ts';
+  allocateNextEnquiryReference,
+  getDb,
+  initializeDatabase,
+} from './db.ts';
 import {createGmailRouter} from './gmailProxy.ts';
-import {
-  createAdminMessagesRouter,
-  createClientMessagesRouter,
-} from './messages.ts';
+import {createAdminMessagesRouter} from './messages.ts';
 import {createAdminProjectsRouter} from './projects.ts';
 import {
   createAdminQuotationRouter,
@@ -140,6 +135,7 @@ function validatePayload(body: EnquiryPayloadBody): {
     data: {
       fullName,
       email,
+      phone,
       companyOrOrganization,
       projectName,
       serviceInterest,
@@ -228,10 +224,7 @@ async function handleEnquiryPost(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const referenceId = `ENQ-${Date.now().toString(36).toUpperCase()}-${crypto
-    .randomBytes(2)
-    .toString('hex')
-    .toUpperCase()}`;
+  let referenceId = '';
   const submittedDate = new Date(now);
   const nowIso = submittedDate.toISOString();
   const normalizedVisitorEmail = enquiry.email.trim().toLowerCase();
@@ -241,6 +234,8 @@ async function handleEnquiryPost(req: Request, res: Response): Promise<void> {
     const db = getDb();
     db.exec('BEGIN IMMEDIATE');
     try {
+      referenceId = allocateNextEnquiryReference(db, nowIso);
+
       const existingClient = db
         .prepare('SELECT id, company, phone FROM clients WHERE email = ?')
         .get(normalizedVisitorEmail) as
@@ -444,11 +439,8 @@ export function createExpressApp(): Express {
   const quotationJsonParser = express.json({limit: `${quotationPdfLimitMb}mb`});
   const attachmentJsonParser = express.json({limit: '7mb'});
   app.use('/api/admin/quotations', quotationJsonParser);
-  app.use('/api/portal/quotations', quotationJsonParser);
   app.use('/api/admin/messages', attachmentJsonParser);
   app.use('/api/admin/enquiries', attachmentJsonParser);
-  app.use('/api/portal/messages', attachmentJsonParser);
-  app.use('/api/portal/enquiries', attachmentJsonParser);
   app.use(express.json({limit: '32kb'}));
 
   app.get('/api/health', async (req, res) => {
@@ -579,19 +571,6 @@ export function createExpressApp(): Express {
     createAdminWorkspaceRouter()
   );
   app.use('/api/client/quotations', createClientQuotationRouter());
-  app.use('/api/portal/auth', createClientAuthRouter());
-  app.use(
-    '/api/portal/messages',
-    requireClientAuth,
-    requireClientCsrf,
-    createClientMessagesRouter()
-  );
-  app.use(
-    '/api/portal',
-    requireClientAuth,
-    requireClientCsrf,
-    createClientPortalRouter()
-  );
   app.use(
     '/api/gmail',
     requireAuth,
